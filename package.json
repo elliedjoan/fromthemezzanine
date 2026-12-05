@@ -6,14 +6,26 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:dashboard": "tsc -p tsconfig.dashboard.json",
+    "test:dashboard": "npm run build && node scripts/dashboard-test.js"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",
+    "cheerio": "1.0.0",
     "framer-motion": "^12.0.0",
-    "vite": "^6.0.0",
+    "ipaddr.js": "2.5.0",
+    "lucide-react": "1.88.0",
+    "pg": "8.23.1",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "vite": "^6.0.0"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.1",
+    "@playwright/test": "1.65.2",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.0.2"
+  }
 }

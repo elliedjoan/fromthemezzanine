@@ -1,0 +1,248 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { chromium, expect } from "@playwright/test";
+import { localDashboard } from "./dashboard-dev.js";
+import { token } from "../server/dashboard/access.js";
+import { extractProduct } from "../server/dashboard/products.js";
+
+const password = token(),
+  productLink = "https://shop.example.mt/dress";
+let amount = 80,
+  availability = "InStock",
+  currency = "EUR",
+  sku = "black-38";
+function inspect(url) {
+  if (url !== productLink) throw Error("Blocked retailer");
+  const product = {
+    "@type": "Product",
+    name: "Linen dress",
+    sku,
+    offers: {
+      "@type": "Offer",
+      price: amount,
+      priceCurrency: currency,
+      availability: "https://schema.org/" + availability,
+    },
+  };
+  return extractProduct(
+    '<script type="application/ld+json">' +
+      JSON.stringify(product) +
+      "</script>",
+    url,
+  );
+}
+const local = await localDashboard({ memory: true, inspect, password });
+process.env.CRON_SECRET = token();
+const server = createServer((req, res) =>
+  local.middleware(req, res, async () => {
+    const route = new URL(req.url, "http://localhost").pathname;
+    const path = route.startsWith("/assets/")
+      ? route
+      : route === "/dashboard/wishlist-action.json"
+        ? route
+        : "/dashboard/index.html";
+    try {
+      const content = await readFile("dist" + path);
+      res.setHeader(
+        "content-type",
+        path.endsWith(".html")
+          ? "text/html"
+          : path.endsWith(".js")
+            ? "application/javascript"
+            : path.endsWith(".json")
+              ? "application/json"
+              : "text/css",
+      );
+      res.end(content);
+    } catch {
+      res.writeHead(404);
+      res.end();
+    }
+  }),
+);
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const origin = "http://127.0.0.1:" + server.address().port;
+let browser;
+try {
+  browser = await chromium.launch({
+    channel: process.env.DASHBOARD_TEST_BROWSER || "msedge",
+    headless: true,
+  });
+  const page = await browser.newPage({
+    viewport: { width: 1366, height: 900 },
+  });
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  const label = (name) => page.getByLabel(name, { exact: true });
+  await page.goto(origin + "/dashboard");
+  await expect(
+    page.getByRole("heading", { name: "Unlock dashboard" }),
+  ).toBeVisible();
+  assert.equal((await fetch(origin + "/api/dashboard")).status, 401);
+  await label("Password").fill(password);
+  await button("Unlock").click();
+  await expect(button("Week")).toHaveAttribute("aria-pressed", "true");
+  await button("Day").click();
+  await button("Previous period").click();
+  const scheduled = await page
+    .locator(".grid-head button")
+    .getAttribute("aria-label");
+  await button("Week").click();
+  await expect(page.locator(".grid-head .chosen")).toHaveAttribute(
+    "aria-label",
+    scheduled,
+  );
+  await button("Month").click();
+  await page.locator(".month-grid .selected").click();
+  await expect(button("Day")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".grid-head .chosen")).toHaveAttribute(
+    "aria-label",
+    scheduled,
+  );
+  await label("Add a task").fill("Review dates");
+  await label("Add a task").press("Enter");
+  await button("Complete Review dates").click();
+  await expect(button("Uncheck Review dates")).toBeVisible();
+  await button("Today").click();
+  await expect(page.getByText("Completed this day")).toBeVisible();
+  await button("Previous period").click();
+  await expect(button("Uncheck Review dates")).toBeVisible();
+  await button("Today").click();
+  await button("Undo completion of Review dates").click();
+  await expect(page.getByText("Completed this day")).toHaveCount(0);
+  await page.locator(".slot").nth(10).click();
+  await label("Title").fill("Pilates");
+  await label("Repeat weekly").check();
+  await button("Save event").click();
+  await page.locator(".cal-event").click();
+  await label("Start").fill("09:30");
+  await button("Save event").click();
+  await expect(page.locator(".cal-event")).toContainText("09:30");
+  await page.locator(".cal-event").click();
+  await button("Delete series").click();
+  await expect(page.locator(".cal-event")).toHaveCount(0);
+  console.log(
+    "PASS calendar views, selected date, recurring event edits, completion history and undo",
+  );
+  await button("To-do").click();
+  for (const name of ["First task", "Second task"]) {
+    await label("Add a to-do").fill(name);
+    await label("Add a to-do").press("Enter");
+    await expect(button("Complete " + name)).toBeVisible();
+  }
+  await button("Move Second task (up or down)").dragTo(
+    page.locator(".todo-row").first(),
+  );
+  await expect(page.locator(".todo-row").first()).toContainText("Second task");
+  await button("Complete Second task").click();
+  await button("Archive Second task").click();
+  await button("Archive").click();
+  await expect(button("Uncheck Second task")).toBeVisible();
+  await button("Restore Second task").click();
+  await button("List").click();
+  await button("Delete First task").click();
+  await expect(page.locator(".todo-row")).toHaveCount(1);
+  console.log(
+    "PASS undated to-do drag, completion, archive, restore and delete",
+  );
+  await button("Decisions").click();
+  await button("Map").click();
+  await label("Starting question").fill("Which route?");
+  await button("Create map").click();
+  await button("Add branch").click();
+  await expect(label("Node")).toHaveValue("New branch");
+  await label("Node").fill("Walk");
+  await button("Save node").click();
+  await expect(button("Walk")).toBeVisible();
+  await button("Add branch").click();
+  await expect(label("Node")).toHaveValue("New branch");
+  await label("Node").fill("Arrive early");
+  await label("Likelihood").selectOption("Likely");
+  await button("Save node").click();
+  await button("Remove branch").click();
+  await button("Undo removal").click();
+  await page.reload();
+  await button("Decisions").click();
+  await page.locator(".map-row").click();
+  await expect(page.locator(".node")).toHaveCount(3);
+  await expect(page.locator(".canvas")).toContainText("Arrive early");
+  console.log(
+    "PASS saved branching map, removal, undo and reopening after refresh",
+  );
+  await button("Signals").click();
+  await button("Signal").click();
+  await label("Title").fill("New reference");
+  await button("Save signal").click();
+  await expect(page.locator(".record")).toHaveCount(1);
+  await button("Wishlist").click();
+  await label("Product link").fill(productLink);
+  await button("Save link").click();
+  await expect(label("Product name")).toHaveValue("Linen dress");
+  await button("Close").click();
+  await label("Product link").fill(productLink);
+  await button("Save link").click();
+  await button("Close").click();
+  await expect(page.locator(".wish-row")).toHaveCount(1);
+  const cron = async () =>
+    assert.equal(
+      (
+        await fetch(origin + "/api/dashboard-cron", {
+          headers: { authorization: "Bearer " + process.env.CRON_SECRET },
+        })
+      ).status,
+      200,
+    );
+  amount = 65;
+  await cron();
+  await cron();
+  availability = "OutOfStock";
+  amount = 5;
+  await cron();
+  availability = "InStock";
+  currency = "USD";
+  await cron();
+  currency = "EUR";
+  sku = "red-40";
+  await cron();
+  const data = await page.evaluate(
+    async () => await (await fetch("/api/dashboard")).json(),
+  );
+  const w = data.sections.wishlist.body;
+  assert.equal(w.alerts.length, 1);
+  assert.equal(w.alerts[0].previous, 80);
+  assert.equal(w.alerts[0].price, 65);
+  assert.equal(w.items[0].history.length, 3);
+  await label("Product link").fill("https://blocked.example.mt/product");
+  await button("Save link").click();
+  await label("Product name").fill("Manual item");
+  await button("Save details").click();
+  await expect(page.getByText("Manual item", { exact: true })).toBeVisible();
+  console.log(
+    "PASS wishlist deduplication, blocked retailer fallback, sale baseline, repeated drop, stock, currency and variant guards",
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button("Calendar").click();
+  await expect(page.locator(".week-strip")).toBeVisible();
+  assert.equal(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    ),
+    false,
+  );
+  await button("Lock").click();
+  await expect(label("Password")).toBeVisible();
+  assert.equal(
+    (await page.request.get(origin + "/api/dashboard")).status(),
+    401,
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "PASS mobile layout, server-side lock, sign-out and browser console",
+  );
+} finally {
+  await browser?.close();
+  server.close();
+  await local.db.close();
+}

@@ -1,0 +1,465 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  Plus,
+  ChevronLeft,
+  ChevronRight,
+  CalendarDays,
+  Check,
+  ListChecks,
+  Repeat2,
+} from "lucide-react";
+import {
+  today,
+  day,
+  offset,
+  monday,
+  monthOffset,
+  fmt,
+  occurs,
+  uid,
+  type CalendarData,
+  type EventItem,
+  type Save,
+  type View,
+} from "./model";
+import { IconButton, Modal, QuickAdd } from "./ui";
+const views: View[] = ["Day", "Week", "Month"];
+const hours = Array.from({ length: 24 }, (_, i) => i);
+const hh = (n: number) => String(n).padStart(2, "0") + ":00";
+const mins = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
+export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
+  const [date, setDate] = useState(today),
+    [view, setView] = useState<View>("Week"),
+    [edit, setEdit] = useState<EventItem | null>(null);
+  const [error, setError] = useState(""),
+    scroll = useRef<HTMLDivElement>(null);
+  const mobile = () => window.matchMedia("(max-width: 760px)").matches;
+  const [small, setSmall] = useState(mobile);
+  useEffect(() => {
+    const q = window.matchMedia("(max-width: 760px)");
+    const resize = () => setSmall(q.matches);
+    q.addEventListener("change", resize);
+    return () => q.removeEventListener("change", resize);
+  }, []);
+  const week = Array.from({ length: 7 }, (_, i) => offset(monday(date), i)),
+    days = view === "Day" || small ? [date] : week;
+  useEffect(() => {
+    if (scroll.current) scroll.current.scrollTop = 7 * 52;
+  }, [view, small]);
+  function navigate(n: number) {
+    setDate(
+      view === "Month"
+        ? monthOffset(date, n)
+        : offset(date, n * (view === "Week" ? 7 : 1)),
+    );
+  }
+  function eventAt(d: string, h = 9) {
+    setDate(d);
+    setError("");
+    setEdit({
+      id: uid(),
+      title: "",
+      date: d,
+      time: hh(h),
+      end: h === 23 ? "23:59" : hh(h + 1),
+      weekly: false,
+    });
+  }
+  const write = (next: CalendarData) => save("calendar", next);
+  const chosen = data.tasks.filter((t) => t.date === date);
+  const finished = data.tasks.filter(
+    (t) => t.completed === date && t.date !== date,
+  );
+  const first = date.slice(0, 8) + "01",
+    start = monday(first);
+  const count =
+    Math.ceil(
+      (((day(first).getUTCDay() + 6) % 7) +
+        day(offset(monthOffset(first, 1), -1)).getUTCDate()) /
+        7,
+    ) * 7;
+  const heading =
+    view === "Month"
+      ? fmt(date, { month: "long", year: "numeric" })
+      : view === "Day"
+        ? fmt(date, { weekday: "long", day: "numeric", month: "long" })
+        : fmt(week[0], {
+            day: "numeric",
+            ...(week[0].slice(0, 7) !== week[6].slice(0, 7)
+              ? { month: "short" }
+              : {}),
+          }) +
+          " – " +
+          fmt(week[6], { day: "numeric", month: "long", year: "numeric" });
+  return (
+    <>
+      <div className="page-title">
+        <div className="date-nav">
+          <h1>{heading}</h1>
+          <div className="arrows">
+            <IconButton label="Previous period" onClick={() => navigate(-1)}>
+              <ChevronLeft />
+            </IconButton>
+            <IconButton label="Next period" onClick={() => navigate(1)}>
+              <ChevronRight />
+            </IconButton>
+          </div>
+        </div>
+        <div className="tools">
+          <button onClick={() => setDate(today())}>Today</button>
+          <div className="seg">
+            {views.map((v) => (
+              <button
+                key={v}
+                aria-pressed={v === view}
+                onClick={() => setView(v)}
+              >
+                {v}
+              </button>
+            ))}
+          </div>
+          <button className="primary" onClick={() => eventAt(date)}>
+            <Plus />
+            Event
+          </button>
+        </div>
+      </div>
+      {view === "Month" ? (
+        <div className="month">
+          <div className="month-days">
+            {week.map((d) => (
+              <span key={d}>{fmt(d, { weekday: "short" })}</span>
+            ))}
+          </div>
+          <div className="month-grid">
+            {Array.from({ length: count }, (_, i) => {
+              const d = offset(start, i);
+              return (
+                <button
+                  key={d}
+                  aria-label={fmt(d, { dateStyle: "full" })}
+                  className={
+                    (d.slice(0, 7) !== date.slice(0, 7) ? "outside " : "") +
+                    (d === date ? "selected" : "")
+                  }
+                  onClick={() => {
+                    setDate(d);
+                    setView("Day");
+                  }}
+                >
+                  <span className={d === today() ? "today-number" : ""}>
+                    {day(d).getUTCDate()}
+                  </span>
+                  {data.events
+                    .filter((e) => occurs(e, d))
+                    .slice(0, 2)
+                    .map((e) => (
+                      <small key={e.id}>
+                        {e.time} {e.title}
+                      </small>
+                    ))}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : (
+        <div className="calendar-layout">
+          <section className="schedule" aria-label="Calendar schedule">
+            {small && view === "Week" && (
+              <div className="week-strip">
+                {week.map((d) => (
+                  <button
+                    key={d}
+                    aria-pressed={d === date}
+                    onClick={() => setDate(d)}
+                  >
+                    {fmt(d, { weekday: "narrow" })}
+                    <b>{day(d).getUTCDate()}</b>
+                  </button>
+                ))}
+              </div>
+            )}
+            <div
+              className="grid-head"
+              style={{
+                gridTemplateColumns: "54px repeat(" + days.length + ", 1fr)",
+              }}
+            >
+              <span className="tz" title="Europe/Malta">
+                MT
+              </span>
+              {days.map((d) => (
+                <button
+                  key={d}
+                  className={d === date ? "chosen" : ""}
+                  aria-label={"Select " + d}
+                  onClick={() => setDate(d)}
+                >
+                  <small>{fmt(d, { weekday: "short" })}</small>
+                  <b className={d === today() ? "today-number" : ""}>
+                    {day(d).getUTCDate()}
+                  </b>
+                </button>
+              ))}
+            </div>
+            <div className="time-scroll" ref={scroll}>
+              <div
+                className="time-grid"
+                style={{
+                  gridTemplateColumns:
+                    "54px repeat(" + days.length + ",minmax(0,1fr))",
+                }}
+              >
+                <div className="hour-labels">
+                  {hours.map((h) => (
+                    <span key={h}>{hh(h)}</span>
+                  ))}
+                </div>
+                {days.map((d) => (
+                  <div
+                    key={d}
+                    className={"day-col " + (d === date ? "current" : "")}
+                  >
+                    {hours.map((h) => (
+                      <button
+                        className="slot"
+                        key={h}
+                        aria-label={"Add event " + d + " " + hh(h)}
+                        onClick={() => eventAt(d, h)}
+                      />
+                    ))}
+                    {data.events
+                      .filter((e) => occurs(e, d))
+                      .map((e, _, events) => {
+                        const overlaps = events
+                          .filter((o) => o.time < e.end && o.end > e.time)
+                          .sort(
+                            (a, b) =>
+                              a.time.localeCompare(b.time) ||
+                              a.id.localeCompare(b.id),
+                          );
+                        const index = overlaps.findIndex((o) => o.id === e.id);
+                        return (
+                          <button
+                            key={e.id}
+                            className="cal-event"
+                            style={{
+                              top: (mins(e.time) * 52) / 60,
+                              height: Math.max(
+                                18,
+                                ((mins(e.end) - mins(e.time)) * 52) / 60 - 2,
+                              ),
+                              left:
+                                "calc(" +
+                                (100 * index) / overlaps.length +
+                                "% + 2px)",
+                              width:
+                                "calc(" + 100 / overlaps.length + "% - 4px)",
+                            }}
+                            onClick={() => {
+                              setDate(d);
+                              setError("");
+                              setEdit({ ...e });
+                            }}
+                          >
+                            <span>
+                              {e.time} {e.weekly && <Repeat2 size={12} />}
+                            </span>
+                            {e.title}
+                          </button>
+                        );
+                      })}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="schedule-foot">
+              <CalendarDays size={14} />
+              Europe/Malta
+            </div>
+          </section>
+          <aside className="checklist">
+            <div className="aside-heading">
+              <ListChecks />
+              <h2>Daily checklist</h2>
+            </div>
+            <p className="subdate">
+              {fmt(date, { weekday: "long", day: "numeric", month: "long" })}
+            </p>
+            <QuickAdd
+              label="Add a task"
+              add={(title) =>
+                write({
+                  ...data,
+                  tasks: [
+                    ...data.tasks,
+                    { id: uid(), title, date, completed: null },
+                  ],
+                })
+              }
+            />
+            {chosen.map((t) => (
+              <div className="task-row" key={t.id}>
+                <button
+                  className={"tick " + (t.completed ? "checked" : "")}
+                  aria-label={
+                    (t.completed ? "Uncheck " : "Complete ") + t.title
+                  }
+                  aria-pressed={!!t.completed}
+                  onClick={() =>
+                    write({
+                      ...data,
+                      tasks: data.tasks.map((x) =>
+                        x.id === t.id
+                          ? { ...x, completed: x.completed ? null : today() }
+                          : x,
+                      ),
+                    })
+                  }
+                >
+                  {t.completed && <Check size={14} />}
+                </button>
+                <span className={t.completed ? "done" : ""}>
+                  {t.title}
+                  {t.completed && t.completed !== date && (
+                    <small>
+                      Completed {fmt(t.completed, { dateStyle: "medium" })}
+                    </small>
+                  )}
+                </span>
+              </div>
+            ))}
+            {!chosen.length && (
+              <p className="empty small">No tasks scheduled.</p>
+            )}
+            {!!finished.length && (
+              <>
+                <h3>Completed this day</h3>
+                {finished.map((t) => (
+                  <div className="task-row" key={t.id}>
+                    <button
+                      className="tick checked"
+                      aria-label={"Undo completion of " + t.title}
+                      onClick={() =>
+                        write({
+                          ...data,
+                          tasks: data.tasks.map((x) =>
+                            x.id === t.id ? { ...x, completed: null } : x,
+                          ),
+                        })
+                      }
+                    >
+                      <Check size={14} />
+                    </button>
+                    <span>
+                      {t.title}
+                      <small>
+                        Scheduled {fmt(t.date, { dateStyle: "medium" })}
+                      </small>
+                    </span>
+                  </div>
+                ))}
+              </>
+            )}
+          </aside>
+        </div>
+      )}
+      {edit && (
+        <Modal
+          title={
+            data.events.some((e) => e.id === edit.id)
+              ? "Edit event"
+              : "New event"
+          }
+          close={() => setEdit(null)}
+        >
+          <form
+            className="fields"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!edit.title.trim() || edit.end <= edit.time) {
+                setError("Enter a title and an end time after the start.");
+                return;
+              }
+              const next = { ...edit, title: edit.title.trim() };
+              if (
+                await write({
+                  ...data,
+                  events: [
+                    ...data.events.filter((x) => x.id !== edit.id),
+                    next,
+                  ],
+                })
+              ) {
+                setDate(edit.date);
+                setEdit(null);
+              }
+            }}
+          >
+            <label>
+              Title
+              <input
+                autoFocus
+                required
+                maxLength={240}
+                value={edit.title}
+                onChange={(e) => setEdit({ ...edit, title: e.target.value })}
+              />
+            </label>
+            <label>
+              {edit.weekly ? "Series start" : "Date"}
+              <input
+                type="date"
+                required
+                value={edit.date}
+                onChange={(e) => setEdit({ ...edit, date: e.target.value })}
+              />
+            </label>
+            <div className="pair">
+              {(["time", "end"] as const).map((k) => (
+                <label key={k}>
+                  {k === "time" ? "Start" : "End"}
+                  <input
+                    type="time"
+                    required
+                    value={edit[k]}
+                    onChange={(e) => setEdit({ ...edit, [k]: e.target.value })}
+                  />
+                </label>
+              ))}
+            </div>
+            <label className="inline">
+              <input
+                type="checkbox"
+                checked={edit.weekly}
+                onChange={(e) => setEdit({ ...edit, weekly: e.target.checked })}
+              />
+              Repeat weekly
+            </label>
+            {error && <p role="alert">{error}</p>}
+            <footer>
+              {data.events.some((e) => e.id === edit.id) && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    if (
+                      await write({
+                        ...data,
+                        events: data.events.filter((x) => x.id !== edit.id),
+                      })
+                    )
+                      setEdit(null);
+                  }}
+                >
+                  Delete {edit.weekly ? "series" : "event"}
+                </button>
+              )}
+              <button className="primary">Save event</button>
+            </footer>
+          </form>
+        </Modal>
+      )}
+    </>
+  );
+}

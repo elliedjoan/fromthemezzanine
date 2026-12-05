@@ -2,3 +2,7 @@
 dist/
 node_modules/
 vite-dev*.log
+.dashboard-local/
+.env*.local
+test-results/
+.env*
