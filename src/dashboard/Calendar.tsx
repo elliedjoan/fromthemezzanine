@@ -15,6 +15,8 @@ import {
   monthOffset,
   fmt,
   occurs,
+  tasksOnDate,
+  type Task,
   uid,
   type CalendarData,
   type EventItem,
@@ -33,6 +35,24 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
     [edit, setEdit] = useState<EventItem | null>(null);
   const [error, setError] = useState(""),
     scroll = useRef<HTMLDivElement>(null);
+  const [repeatDaily, setRepeatDaily] = useState(false);
+  const lastToday = useRef(today());
+  useEffect(() => {
+    const updateDay = () => {
+      const current = today(),
+        previous = lastToday.current;
+      if (current !== previous) {
+        lastToday.current = current;
+        setDate((selected) => (selected === previous ? current : selected));
+      }
+    };
+    const interval = window.setInterval(updateDay, 60000);
+    window.addEventListener("focus", updateDay);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener("focus", updateDay);
+    };
+  }, []);
   const mobile = () => window.matchMedia("(max-width: 760px)").matches;
   const [small, setSmall] = useState(mobile);
   useEffect(() => {
@@ -70,7 +90,41 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
     gridTemplateColumns: "54px repeat(" + days.length + ", minmax(0,1fr))",
   };
   const occurrenceDate = edit && occurs(edit, date) ? date : edit?.date;
-  const chosen = data.tasks.filter((t) => t.date === date);
+  const chosen = tasksOnDate(data.tasks, date);
+  function tick(task: Task) {
+    const next = { ...task, completed: task.completed ? null : today() };
+    const exists = data.tasks.some((x) => x.id === task.id);
+    return write({
+      ...data,
+      tasks: exists
+        ? data.tasks.map((x) => (x.id === task.id ? next : x))
+        : [...data.tasks, next],
+    });
+  }
+  async function addTask(title: string) {
+    const match = chosen.find(
+      (task) => task.title.trim().toLowerCase() === title.toLowerCase(),
+    );
+    // Reuse the selected day's task or its series, keeping existing ticks.
+    const repeatId = repeatDaily && match && (match.seriesId ?? match.id);
+    const tasks = repeatId
+      ? data.tasks.map((task) =>
+          task.id === repeatId ? { ...task, daily: {} } : task,
+        )
+      : [
+          ...data.tasks,
+          {
+            id: uid(),
+            title,
+            date,
+            completed: null,
+            ...(repeatDaily ? { daily: {} } : {}),
+          },
+        ];
+    const saved = await write({ ...data, tasks });
+    if (saved) setRepeatDaily(false);
+    return saved;
+  }
   const finished = data.tasks.filter(
     (t) => t.completed === date && t.date !== date,
   );
@@ -287,49 +341,77 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
               <p className="subdate">
                 {fmt(date, { weekday: "long", day: "numeric", month: "long" })}
               </p>
-              <QuickAdd
-                label="Add a task"
-                add={(title) =>
-                  write({
-                    ...data,
-                    tasks: [
-                      ...data.tasks,
-                      { id: uid(), title, date, completed: null },
-                    ],
-                  })
-                }
-              />
-              {chosen.map((t) => (
-                <div className="task-row" key={t.id}>
-                  <button
-                    className={"tick " + (t.completed ? "checked" : "")}
-                    aria-label={
-                      (t.completed ? "Uncheck " : "Complete ") + t.title
-                    }
-                    aria-pressed={!!t.completed}
-                    onClick={() =>
-                      write({
-                        ...data,
-                        tasks: data.tasks.map((x) =>
-                          x.id === t.id
-                            ? { ...x, completed: x.completed ? null : today() }
-                            : x,
-                        ),
-                      })
-                    }
-                  >
-                    {t.completed && <Check size={14} />}
-                  </button>
-                  <span className={t.completed ? "done" : ""}>
-                    {t.title}
-                    {t.completed && t.completed !== date && (
-                      <small>
-                        Completed {fmt(t.completed, { dateStyle: "medium" })}
-                      </small>
+              <QuickAdd label="Add a task" add={addTask} />
+              <label className="daily-option">
+                <input
+                  type="checkbox"
+                  checked={repeatDaily}
+                  onChange={(e) => setRepeatDaily(e.target.checked)}
+                />{" "}
+                Repeat daily
+              </label>
+              {chosen.map((t) => {
+                const template = t.seriesId
+                  ? data.tasks.find((task) => task.id === t.seriesId)
+                  : t;
+                const repeating = template?.daily && !template.daily.until;
+                const stopDate = date < today() ? today() : date;
+                const repeatLabel = repeating
+                  ? "Stop repeating after " +
+                    fmt(stopDate, { dateStyle: "medium" })
+                  : "Repeat daily";
+                return (
+                  <div className="task-row" key={t.id}>
+                    <button
+                      className={"tick " + (t.completed ? "checked" : "")}
+                      aria-label={
+                        (t.completed ? "Uncheck " : "Complete ") + t.title
+                      }
+                      aria-pressed={!!t.completed}
+                      disabled={
+                        !!(t.daily || t.seriesId) &&
+                        t.date > today() &&
+                        !t.completed
+                      }
+                      onClick={() => tick(t)}
+                    >
+                      {t.completed && <Check size={14} />}
+                    </button>
+                    <span className={t.completed ? "done" : ""}>
+                      {t.title}
+                      {t.completed && t.completed !== date && (
+                        <small>
+                          Completed {fmt(t.completed, { dateStyle: "medium" })}
+                        </small>
+                      )}
+                    </span>
+                    {template && !template.daily?.until && (
+                      <button
+                        className="icon repeat-task"
+                        type="button"
+                        aria-label={repeatLabel + " · " + t.title}
+                        title={repeatLabel}
+                        aria-pressed={!!repeating}
+                        onClick={() =>
+                          write({
+                            ...data,
+                            tasks: data.tasks.map((task) =>
+                              task.id === template.id
+                                ? {
+                                    ...task,
+                                    daily: repeating ? { until: stopDate } : {},
+                                  }
+                                : task,
+                            ),
+                          })
+                        }
+                      >
+                        <Repeat2 size={15} />
+                      </button>
                     )}
-                  </span>
-                </div>
-              ))}
+                  </div>
+                );
+              })}
               {!chosen.length && (
                 <p className="empty small">No tasks scheduled.</p>
               )}

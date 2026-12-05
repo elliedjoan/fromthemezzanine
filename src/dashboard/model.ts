@@ -4,7 +4,30 @@ export type Task = {
   title: string;
   date: string;
   completed: string | null;
+  daily?: { until?: string };
+  seriesId?: string;
 };
+export function tasksOnDate(tasks: Task[], date: string): Task[] {
+  const scheduled = tasks.filter((task) => task.date === date);
+  const savedSeries = new Set(scheduled.map((task) => task.seriesId));
+  for (const template of tasks) {
+    if (
+      !template.daily ||
+      template.date >= date ||
+      (template.daily.until && date > template.daily.until) ||
+      savedSeries.has(template.id)
+    )
+      continue;
+    scheduled.push({
+      id: template.id + "/" + date,
+      title: template.title,
+      date,
+      completed: null,
+      seriesId: template.id,
+    });
+  }
+  return scheduled;
+}
 export type EventItem = {
   id: string;
   title: string;

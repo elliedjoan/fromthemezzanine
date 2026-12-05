@@ -19,6 +19,7 @@ const trim = (v, size = 240) =>
   typeof v === "string" ? v.trim().slice(0, size) : "";
 const now = () => new Date().toISOString();
 async function checkItem(db, item, inspect) {
+  if (!item.url || item.linkKind) return;
   const at = now();
   let result = null;
   try {
@@ -30,6 +31,8 @@ async function checkItem(db, item, inspect) {
     const current = list.items.find((i) => i.id === item.id);
     if (
       current &&
+      current.url === item.url &&
+      current.size === item.size &&
       current.variant === item.variant &&
       (!current.checkedAt || current.checkedAt < at)
     )
@@ -230,19 +233,29 @@ export function dashboardApi({
           const item = list.items.find((i) => i.id === body.id);
           if (!item) throw problem(404, "Item no longer exists.");
           const variant = trim(body.variant);
+          const link =
+            body.url === undefined || body.url === item.url
+              ? item.url
+              : productUrl(body.url);
           if (
             list.items.some(
               (i) =>
-                i.id !== item.id && i.url === item.url && i.variant === variant,
+                i.id !== item.id &&
+                link &&
+                i.url === link &&
+                i.variant === variant &&
+                (i.size || "") === (item.size || ""),
             )
           )
             throw problem(409, "That product variant is already saved.");
-          if (variant !== item.variant) {
+          if (variant !== item.variant || link !== item.url) {
             item.history = [];
+            delete item.baseline;
             item.status = "Saved";
             item.checkedAt = null;
           }
           const amount =
+            // Empty manual fields are distinct from a supplied import baseline.
             body.manualPrice === "" ? null : Number(body.manualPrice);
           if (
             amount !== null &&
@@ -256,6 +269,10 @@ export function dashboardApi({
             );
           let image = trim(body.image, 2500);
           if (image) image = productUrl(image);
+          if (link !== item.url) {
+            item.url = link;
+            delete item.linkKind;
+          }
           Object.assign(item, {
             title: trim(body.title),
             retailer: trim(body.retailer),
@@ -307,13 +324,11 @@ export function dashboardApi({
       return res.status(200).json(output);
     } catch (error) {
       const status = error.status || 503;
-      return res
-        .status(status)
-        .json({
-          error: error.status
-            ? error.message
-            : "Dashboard unavailable. Please try again.",
-        });
+      return res.status(status).json({
+        error: error.status
+          ? error.message
+          : "Dashboard unavailable. Please try again.",
+      });
     } finally {
       db?.release();
     }

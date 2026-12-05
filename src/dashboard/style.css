@@ -545,6 +545,26 @@ nav button:hover:not([aria-current]) {
 .todo-row:last-child {
   border-bottom: 0;
 }
+.daily-option {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  margin: 10px 0 3px;
+  cursor: pointer;
+}
+.daily-option input {
+  accent-color: white;
+  margin: 0;
+}
+.repeat-task {
+  margin-left: auto;
+}
+.repeat-task[aria-pressed="true"] {
+  color: white;
+  background: #232323;
+}
 .task-row span {
   min-width: 0;
 }
@@ -787,6 +807,7 @@ nav button:hover:not([aria-current]) {
 }
 .lock-header {
   display: flex;
+  justify-content: space-between;
   align-items: center;
 }
 .lock-box {

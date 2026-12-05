@@ -39,11 +39,15 @@ const server = createServer((req, res) =>
     const route = new URL(req.url, "http://localhost").pathname;
     const path = route.startsWith("/assets/")
       ? route
-      : route === "/dashboard/wishlist-action.json"
+      : /^\/dashboard\/(wishlist-action\.json|app\.webmanifest|sw\.js|icon-(180|192|512)\.png)$/.test(
+            route,
+          )
         ? route
         : "/dashboard/index.html";
     try {
       const content = await readFile("dist" + path);
+      if (path === "/dashboard/sw.js")
+        res.setHeader("Service-Worker-Allowed", "/dashboard");
       res.setHeader(
         "content-type",
         path.endsWith(".html")
@@ -52,7 +56,13 @@ const server = createServer((req, res) =>
             ? "application/javascript"
             : path.endsWith(".json")
               ? "application/json"
-              : "text/css",
+              : path.endsWith(".webmanifest")
+                ? "application/manifest+json"
+                : path.endsWith(".png")
+                  ? "image/png"
+                  : path.endsWith(".ttf")
+                    ? "font/ttf"
+                    : "text/css",
       );
       res.end(content);
     } catch {
@@ -101,6 +111,13 @@ try {
   assert.equal(alignment.length, 7);
   assert.ok(alignment.every((delta) => delta < 1));
   await expect(page.locator(".brand svg, .aside-heading")).toHaveCount(0);
+  const workerScope = await page.evaluate(
+    async () => (await navigator.serviceWorker.ready).scope,
+  );
+  assert.equal(workerScope, origin + "/dashboard");
+  const cdp = await page.context().newCDPSession(page);
+  const { errors: manifestErrors } = await cdp.send("Page.getAppManifest");
+  assert.deepEqual(manifestErrors, []);
   await button("Day").click();
   await button("Previous period").click();
   const scheduled = await page
@@ -142,6 +159,35 @@ try {
   await expect(page.locator(".cal-event")).toHaveCount(0);
   console.log(
     "PASS calendar views, selected date, recurring event edits, completion history and undo",
+  );
+  await page.getByLabel("Repeat daily", { exact: true }).check();
+  await label("Add a task").fill("Daily glass");
+  await label("Add a task").press("Enter");
+  await button("Complete Daily glass").click();
+  await expect(button("Uncheck Daily glass")).toBeVisible();
+  await button("Next period").click();
+  await expect(button("Complete Daily glass")).toBeDisabled();
+  await page.clock.setFixedTime(new Date("2026-03-03T12:00:00Z"));
+  await button("Today").click();
+  await page.reload();
+  await button("Complete Daily glass").click();
+  await expect(
+    page.getByRole("row", { name: /Daily glass/ }).locator("td"),
+  ).toHaveText(["2", "2d"]);
+  await button("Uncheck Daily glass").click();
+  await expect(page.getByRole("row", { name: /Daily glass/ })).toHaveCount(0);
+  await button("Day").click();
+  await button("Previous period").click();
+  await expect(button("Uncheck Daily glass")).toBeVisible();
+  await button("Today").click();
+  await page
+    .getByRole("button", { name: /Stop repeating after .*Daily glass/ })
+    .click();
+  await button("Next period").click();
+  await expect(button("Complete Daily glass")).toHaveCount(0);
+  await page.clock.setFixedTime(new Date("2026-03-02T12:00:00Z"));
+  console.log(
+    "PASS independent daily ticks, streaks, undo, stopping a series, PWA manifest and worker scope",
   );
   // A 36-day run ending on Sunday crosses two month boundaries.
   const tasks = Array.from({ length: 36 }, (_, i) => ({

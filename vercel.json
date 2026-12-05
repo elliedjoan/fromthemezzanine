@@ -1,6 +1,10 @@
 {
   "headers": [
     {
+      "source": "/dashboard/sw.js",
+      "headers": [{ "key": "Service-Worker-Allowed", "value": "/dashboard" }]
+    },
+    {
       "source": "/dashboard(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "private, no-store" },

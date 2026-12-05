@@ -10,6 +10,7 @@ import {
   KeyRound,
 } from "lucide-react";
 import { Calendar } from "./Calendar";
+import { useDashboardInstallControl } from "./InstallDashboard";
 import { Signals, Todos } from "./Lists";
 import { Decisions } from "./Decisions";
 import { Wishlist, type WishData } from "./Wishlist";
@@ -81,6 +82,7 @@ function LockCalendar() {
   );
 }
 function App() {
+  const installControl = useDashboardInstallControl();
   const [state, setState] = useState<State | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(""),
@@ -173,6 +175,7 @@ function App() {
       <div className="locked">
         <div className="lock-header">
           <Brand />
+          {installControl}
         </div>
         <main className="lock-box">
           <LockCalendar />
@@ -246,6 +249,7 @@ function App() {
             </div>
           </nav>
           <div className="account-tools">
+            {installControl}
             {busy && <small role="status">Saving…</small>}
             <IconButton
               label="Change password"
@@ -333,3 +337,10 @@ function App() {
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker
+    .register("/dashboard/sw.js", { scope: "/dashboard" })
+    .catch(() => {
+      // The regular browser login also works when installation is unavailable.
+    });
+}

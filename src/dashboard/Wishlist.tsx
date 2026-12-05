@@ -20,6 +20,12 @@ type Item = {
   currency?: string;
   history: Price[];
   status: string;
+  size?: string;
+  linkKind?: "collection" | "search";
+  baseline?: { amount: number; currency: string; date: string };
+  offers?: { model: string; url: string }[];
+  models?: string[];
+  targetNote?: string;
 };
 export type WishData = {
   items: Item[];
@@ -131,11 +137,16 @@ export function Wishlist({
             )}
             <div className="grow">
               <small>
-                {i.retailer} · {i.status}
+                {[i.retailer, i.status].filter(Boolean).join(" · ")}
               </small>
-              <a target="_blank" rel="noreferrer" href={i.url}>
-                {i.title || i.retailer} <ExternalLink size={13} />
-              </a>
+              {i.url ? (
+                <a target="_blank" rel="noreferrer" href={i.url}>
+                  {i.title || i.retailer} <ExternalLink size={13} />
+                </a>
+              ) : (
+                <span>{i.title}</span>
+              )}
+              {i.size && <small>Size {i.size}</small>}
               {i.variant && <small>{i.variant}</small>}
             </div>
             <span>
@@ -143,7 +154,9 @@ export function Wishlist({
                 ? money(price.amount, price.currency)
                 : i.manualPrice
                   ? money(i.manualPrice, i.currency || "EUR")
-                  : ""}
+                  : i.baseline
+                    ? money(i.baseline.amount, i.baseline.currency)
+                    : ""}
             </span>
             <IconButton label="Edit item" onClick={() => open(i.id)}>
               <Pencil />
@@ -166,9 +179,44 @@ export function Wishlist({
               });
             }}
           >
-            <a href={item.url} target="_blank" rel="noreferrer">
-              Open product <ExternalLink size={14} />
-            </a>
+            {item.url && (
+              <a href={item.url} target="_blank" rel="noreferrer">
+                Open {item.linkKind || "product"} <ExternalLink size={14} />
+              </a>
+            )}
+            {(!item.url || item.linkKind) && (
+              <label>
+                Product link
+                <input
+                  type="url"
+                  name="url"
+                  defaultValue={item.url}
+                  placeholder="https://"
+                />
+              </label>
+            )}
+            {item.size && <small>Size {item.size}</small>}
+            {item.baseline && (
+              <small>
+                Saved baseline ·{" "}
+                {money(item.baseline.amount, item.baseline.currency)} ·{" "}
+                {item.baseline.date}
+              </small>
+            )}
+            {item.targetNote && <p>{item.targetNote}</p>}
+            {item.models?.length && <p>{item.models.join(" · ")}</p>}
+            {!!item.offers?.length && (
+              <details>
+                <summary>Saved offers ({item.offers.length})</summary>
+                {item.offers.map((offer) => (
+                  <p key={offer.url}>
+                    <a href={offer.url} target="_blank" rel="noreferrer">
+                      {offer.model} · {new URL(offer.url).hostname}
+                    </a>
+                  </p>
+                ))}
+              </details>
+            )}
             {(["title", "retailer", "variant", "image"] as const).map(
               (k, index) => (
                 <label key={k}>
@@ -222,7 +270,7 @@ export function Wishlist({
             <footer>
               <button
                 type="button"
-                disabled={busy}
+                disabled={busy || !item.url || !!item.linkKind}
                 onClick={() =>
                   act(async () => {
                     await api("check", { id });

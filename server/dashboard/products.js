@@ -156,6 +156,13 @@ export function extractProduct(html, url) {
     variant,
     observation: verified
       ? {
+          size: String(
+            offer.itemOffered?.size?.name ??
+              offer.itemOffered?.size ??
+              p.size?.name ??
+              p.size ??
+              "",
+          ),
           amount: Number(raw),
           currency: offer.priceCurrency,
           variant,
@@ -178,7 +185,12 @@ export function observe(list, item, product, time) {
   if (!item.image) item.image = product.image;
   if (!item.retailer) item.retailer = product.retailer;
   const price = product.observation;
-  if (!price || (item.variant && item.variant !== price.variant)) {
+  if (
+    !price ||
+    (item.variant && item.variant !== price.variant) ||
+    (item.size &&
+      item.size.trim().toLowerCase() !== price.size?.trim().toLowerCase())
+  ) {
     item.status = "Price unverified";
     return;
   }
@@ -196,13 +208,15 @@ export function observe(list, item, product, time) {
   if (prev && prev.at >= time) return;
   item.history.push({ ...price, at: time });
   item.status = "Tracked";
-  if (prev && price.amount < prev.amount)
+  const baseline =
+    prev || (item.baseline?.currency === price.currency ? item.baseline : null);
+  if (baseline && price.amount < baseline.amount)
     list.alerts.unshift({
       id: randomUUID(),
       itemId: item.id,
       title: item.title || item.retailer,
       url: item.url,
-      previous: prev.amount,
+      previous: baseline.amount,
       price: price.amount,
       currency: price.currency,
       at: time,
