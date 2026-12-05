@@ -1,14 +1,14 @@
 # My Dashboard
 
-The existing portfolio serves the dashboard at `/dashboard`. Its Vercel functions store data in the `dashboard_private` PostgreSQL schema. This is a single-owner app. The API checks an expiring server-side session for each request. The browser receives a Secure, HttpOnly cookie. The owner can change the password with the key icon.
+The existing portfolio serves the dashboard at `/dashboard`. Its Vercel functions store data in the `dashboard_private` PostgreSQL schema. This is a single-owner app. The API checks an expiring server-side session for each request. The browser receives a Secure, HttpOnly cookie. The owner can change the four-digit passcode with the key icon.
 
 ## Local development
 
-Run `npm ci` and `npm run dev`, then open `/dashboard/`. The first local API request initializes a separate PGlite database under the ignored `.dashboard-local` directory. The local password is in `.dashboard-local/first-login.txt`. Run `npm run check:dashboard` and `npm run test:dashboard` to check types and exercise the app in Edge. The acceptance test uses a disposable database and controlled retailer responses.
+Run `npm ci` and `npm run dev`, then open `/dashboard/`. The first local API request initializes a separate PGlite database under the ignored `.dashboard-local` directory. The local passcode is in `.dashboard-local/first-passcode.txt`. Run `npm run check:dashboard` and `npm run test:dashboard` to check types and exercise the app in Edge. The acceptance test uses a disposable database and controlled retailer responses.
 
 ## Production settings
 
-Set `DASHBOARD_DATABASE_URL` to the Supabase transaction-pooler URL for the dashboard-specific login. The login needs schema usage and table read/write privileges in `dashboard_private`. Use the definitions in `schema.sql` when initializing a new database. The password verifier in the singleton access row is generated with `passwordHash` in `server/dashboard/access.js`. Keep credentials in the hosting project's sensitive environment variables.
+Set `DASHBOARD_DATABASE_URL` to the Supabase transaction-pooler URL for the dashboard-specific login. The login needs schema usage and table read/write privileges in `dashboard_private`. Use the definitions in `schema.sql` when initializing a new database. The four-digit passcode verifier in the singleton access row is generated with `passcodeHash` in `server/dashboard/access.js`. Keep credentials in the hosting project's sensitive environment variables.
 
 Vercel Cron calls `/api/dashboard-cron` daily at 06:15 UTC. Set a random `CRON_SECRET` on the production project. The job compares in-stock, single-offer structured prices of the same identity, variant and currency. Paste the Maltese storefront URL for the variant you want. Manual prices are display values. Automatic tracking begins with the first verified merchant price.
 

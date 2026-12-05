@@ -9,6 +9,7 @@ import {
   LockKeyhole,
   KeyRound,
 } from "lucide-react";
+import { PasscodePad, ChangePasscode } from "./PasscodePad";
 import { Calendar } from "./Calendar";
 import { useDashboardInstallControl } from "./InstallDashboard";
 import { Signals, Todos } from "./Lists";
@@ -184,40 +185,16 @@ function App() {
               <LockKeyhole />
             </div>
             <h1>Unlock dashboard</h1>
-            <form
-              className="fields"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const password = String(
-                  new FormData(e.currentTarget).get("password"),
-                );
-                setBusy(true);
+            <PasscodePad
+              label="4-digit passcode"
+              disabled={loading}
+              submit={async (passcode) => {
                 setError("");
-                try {
-                  await api("login", { password });
-                  await refresh();
-                } catch (e) {
-                  failure(e);
-                } finally {
-                  setBusy(false);
-                }
+                await api("login", { passcode });
+                await refresh();
               }}
-            >
-              <label>
-                Password
-                <input
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  autoFocus
-                />
-              </label>
-              {error && <p role="alert">{error}</p>}
-              <button className="primary" disabled={busy || loading}>
-                {busy ? "Unlocking…" : "Unlock"}
-              </button>
-            </form>
+            />
+            {error && <p role="alert">{error}</p>}
           </div>
         </main>
       </div>
@@ -252,7 +229,7 @@ function App() {
             {installControl}
             {busy && <small role="status">Saving…</small>}
             <IconButton
-              label="Change password"
+              label="Change passcode"
               onClick={() => setSettings(true)}
             >
               <KeyRound />
@@ -288,49 +265,19 @@ function App() {
         )}
       </main>
       {settings && (
-        <Modal title="Change password" close={() => setSettings(false)}>
-          <form
-            className="fields"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              if (f.get("password") !== f.get("confirm")) {
-                setError("The passwords do not match.");
-                return;
-              }
+        <Modal title="Change passcode" close={() => setSettings(false)}>
+          <ChangePasscode
+            save={async (passcode) => {
               try {
-                await api("password", { password: f.get("password") });
+                await api("passcode", { passcode });
                 setError("");
                 setSettings(false);
               } catch (e) {
-                failure(e);
+                if ((e as { status?: number }).status === 401) failure(e);
+                else throw e;
               }
             }}
-          >
-            <label>
-              New password
-              <input
-                type="password"
-                name="password"
-                required
-                minLength={14}
-                maxLength={256}
-                autoComplete="new-password"
-              />
-            </label>
-            <label>
-              Confirm password
-              <input
-                type="password"
-                name="confirm"
-                required
-                minLength={14}
-                autoComplete="new-password"
-              />
-            </label>
-            {error && <p role="alert">{error}</p>}
-            <button className="primary">Save password</button>
-          </form>
+          />
         </Modal>
       )}
     </>

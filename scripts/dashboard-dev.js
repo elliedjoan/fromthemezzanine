@@ -1,13 +1,13 @@
 import { readFile, mkdir, writeFile } from "node:fs/promises";
 import { PGlite } from "@electric-sql/pglite";
 import { dashboardApi } from "../server/dashboard/api.js";
-import { passwordHash, token } from "../server/dashboard/access.js";
+import { passcodeHash, generatePasscode } from "../server/dashboard/access.js";
 
 // Vite development only. Production functions always use the private PostgreSQL connection.
 export async function localDashboard({
   memory = false,
   inspect,
-  password,
+  passcode,
 } = {}) {
   const path = ".dashboard-local";
   if (!memory) await mkdir(path, { recursive: true });
@@ -15,16 +15,23 @@ export async function localDashboard({
   await db.exec(
     await readFile(new URL("../dashboard/schema.sql", import.meta.url), "utf8"),
   );
-  if (!(await db.query("select 1 from dashboard_private.access")).rows.length) {
-    password ??= token();
+  if (
+    !(
+      await db.query(
+        "select 1 from dashboard_private.access where password_hash like 'pin1.%'",
+      )
+    ).rows.length
+  ) {
+    passcode ??= generatePasscode();
     if (!memory)
-      await writeFile(path + "/first-login.txt", password + "\n", {
+      await writeFile(path + "/first-passcode.txt", passcode + "\n", {
         mode: 0o600,
       });
     await db.query(
-      "insert into dashboard_private.access(password_hash) values ($1)",
-      [passwordHash(password)],
+      "insert into dashboard_private.access(password_hash) values ($1) on conflict(singleton) do update set password_hash=excluded.password_hash,attempts=0,since=now()",
+      [passcodeHash(passcode)],
     );
+    await db.query("delete from dashboard_private.sessions");
   }
   // PGlite has one connection. Serialize complete requests including transactions.
   let queue = Promise.resolve();

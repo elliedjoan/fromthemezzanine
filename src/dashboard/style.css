@@ -856,6 +856,89 @@ nav button:hover:not([aria-current]) {
   outline: 1px solid #aaa;
   outline-offset: 0;
 }
+.pin-pad {
+  width: min(100%, 286px);
+  margin-inline: auto;
+}
+.pin-pad label {
+  display: block;
+  color: #b6b6b6;
+  font-size: 0.88rem;
+  text-align: center;
+}
+.pin-display {
+  position: relative;
+  width: fit-content;
+  margin: 8px auto 16px;
+}
+.pin-display input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+.pin-dots {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 12px;
+  pointer-events: none;
+}
+.pin-dots i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #878787;
+}
+.pin-dots i.filled {
+  background: #eee;
+  border-color: #eee;
+}
+.pin-display:has(input:focus-visible) .pin-dots {
+  outline: 1px solid #484848;
+}
+.pin-keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.pin-keys button {
+  display: grid;
+  place-items: center;
+  min-height: 49px;
+  padding: 0;
+  border: 1px solid #303030;
+  border-radius: 10px;
+  background: linear-gradient(#1b1b1b, #141414);
+  color: #fafafa;
+  font-size: 1.28rem;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+.pin-keys button:hover {
+  background: #262626;
+}
+.pin-keys button:active {
+  background: #383838;
+}
+.pin-keys .pin-action {
+  background: transparent;
+  border-color: transparent;
+  font-size: 0.84rem;
+  color: #bababa;
+}
+.pin-settings {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+}
+.pin-error {
+  font-size: 0.88rem;
+  text-align: center;
+}
 .lock-art {
   position: relative;
   isolation: isolate;
@@ -1073,8 +1156,7 @@ p[role="alert"] {
     grid-template-columns: 1fr;
   }
   .lock-art {
-    min-height: 150px;
-    height: 205px;
+    display: none;
     grid-template-rows: minmax(0, 1fr);
     border-right: 0;
     border-bottom: 1px solid var(--line);

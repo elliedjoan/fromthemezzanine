@@ -6,7 +6,7 @@ import { localDashboard } from "./dashboard-dev.js";
 import { token } from "../server/dashboard/access.js";
 import { extractProduct } from "../server/dashboard/products.js";
 
-const password = token(),
+const passcode = "0427",
   productLink = "https://shop.example.mt/dress";
 let amount = 80,
   availability = "InStock",
@@ -32,7 +32,7 @@ function inspect(url) {
     url,
   );
 }
-const local = await localDashboard({ memory: true, inspect, password });
+const local = await localDashboard({ memory: true, inspect, passcode });
 process.env.CRON_SECRET = token();
 const server = createServer((req, res) =>
   local.middleware(req, res, async () => {
@@ -92,8 +92,21 @@ try {
     page.getByRole("heading", { name: "Unlock dashboard" }),
   ).toBeVisible();
   assert.equal((await fetch(origin + "/api/dashboard")).status, 401);
-  await label("Password").fill(password);
-  await button("Unlock").click();
+  const login = (value) =>
+    fetch(origin + "/api/dashboard?op=login", {
+      method: "POST",
+      headers: { origin, "Content-Type": "application/json" },
+      body: JSON.stringify({ passcode: value }),
+    });
+  assert.equal((await login(427)).status, 400);
+  for (let i = 0; i < 5; i++) assert.equal((await login("6543")).status, 401);
+  assert.equal((await login(passcode)).status, 429);
+  await local.db.query(
+    "update dashboard_private.access set since=now()-interval '16 minutes'",
+  );
+  await button("9").click();
+  await button("Delete last digit").click();
+  for (const digit of passcode) await button(digit).click();
   await expect(button("Week")).toHaveAttribute("aria-pressed", "true");
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.addStyleTag({
@@ -343,8 +356,29 @@ try {
     ),
     false,
   );
+  const otherSession = (await login(passcode)).headers
+    .get("set-cookie")
+    .split(";")[0];
+  await button("Change passcode").click();
+  await label("New 4-digit passcode").fill("0035");
+  await label("Confirm new passcode").fill("0034");
+  await expect(page.getByRole("alert")).toContainText("match");
+  await label("Confirm new passcode").fill("0035");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  assert.equal(
+    (
+      await fetch(origin + "/api/dashboard", {
+        headers: { cookie: otherSession },
+      })
+    ).status,
+    401,
+  );
+  assert.equal((await login(passcode)).status, 401);
   await button("Lock").click();
-  await expect(label("Password")).toBeVisible();
+  await expect(label("4-digit passcode")).toBeVisible();
+  await label("4-digit passcode").pressSequentially("0035");
+  await expect(button("Calendar")).toBeVisible();
+  await button("Lock").click();
   assert.equal(
     (await page.request.get(origin + "/api/dashboard")).status(),
     401,

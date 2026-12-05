@@ -3,7 +3,7 @@ import { connect, editSection, problem, transaction } from "./db.js";
 import {
   digest,
   login,
-  passwordHash,
+  passcodeHash,
   sessionCookie,
   sessionHash,
   token,
@@ -130,7 +130,7 @@ export function dashboardApi({
       const body =
         typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
       if (op === "login") {
-        const key = await login(db, body.password);
+        const key = await login(db, body.passcode);
         res.setHeader("Set-Cookie", sessionCookie(key, secure));
         return res.status(200).json({ ok: true });
       }
@@ -166,17 +166,19 @@ export function dashboardApi({
           [sessionHash(req)],
         );
         res.setHeader("Set-Cookie", sessionCookie("", secure));
-      } else if (op === "password") {
-        if (
-          typeof body.password !== "string" ||
-          body.password.length < 14 ||
-          body.password.length > 256
-        )
-          throw problem(400, "Use a password of 14–256 characters.");
+      } else if (op === "passcode") {
         await transaction(db, async () => {
           await db.query(
-            "update dashboard_private.access set password_hash=$1,attempts=0",
-            [passwordHash(body.password)],
+            "select singleton from dashboard_private.access for update",
+          );
+          const current = await db.query(
+            "select 1 from dashboard_private.sessions where token_hash=$1 and expires>now()",
+            [sessionHash(req)],
+          );
+          if (!current.rows.length) throw problem(401, "Dashboard locked.");
+          await db.query(
+            "update dashboard_private.access set password_hash=$1,attempts=0,since=now()",
+            [passcodeHash(body.passcode)],
           );
           await db.query(
             "delete from dashboard_private.sessions where token_hash<>$1",
