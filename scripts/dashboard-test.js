@@ -251,6 +251,85 @@ try {
   console.log(
     "PASS scrollbar alignment, attendance, deduplication and streak totals across weeks and months",
   );
+  await button("Day").click();
+  await button("Today").click();
+  await label("Add a task").fill("Read");
+  await label("Add a task").press("Enter");
+  await button("Edit task · Read").click();
+  await label("Task name").fill("Read a chapter");
+  await button("Save task").click();
+  await button("Repeat daily · Read a chapter").click();
+  await button("Next period").click();
+  await button("Edit task · Read a chapter").click();
+  await label("Apply to").selectOption("series");
+  await label("Task name").fill("Reading");
+  await button("Save task").click();
+  await button("Edit task · Reading").click();
+  await label("Task name").fill("Read outside");
+  await button("Save task").click();
+  await button("Edit task · Read outside").click();
+  await button("Delete task").click();
+  await button("Confirm deletion").click();
+  await expect(button("Edit task · Read outside")).toHaveCount(0);
+  await expect(button("Edit task · Reading")).toHaveCount(0);
+  await button("Next period").click();
+  await expect(button("Edit task · Reading")).toBeVisible();
+  await button("Today").click();
+  await button("Edit task · Reading").click();
+  await label("Apply to").selectOption("series");
+  await button("Delete series").click();
+  await button("Confirm deletion").click();
+  await expect(button("Edit task · Reading")).toHaveCount(0);
+  console.log(
+    "PASS daily task editing, single-day exceptions, series renaming and deletion",
+  );
+
+  await button("Projects").click();
+  await button("New project").click();
+  await label("Project name").fill("Practice week");
+  await label("Target date").fill("2026-03-05");
+  await label("Daily item 1").fill("Warm up");
+  await button("Add item").click();
+  await label("Daily item 2").fill("Practice");
+  await button("Save project").click();
+  const stats = page.locator(".project-stats dd");
+  await expect(stats).toHaveText(["0", "4"]);
+  await label("Warm up").check();
+  await expect(label("Warm up")).toBeChecked();
+  await expect(stats).toHaveText(["0", "4"]);
+  await label("Practice").check();
+  await expect(stats).toHaveText(["1", "3"]);
+  await page.clock.setFixedTime(new Date("2026-03-03T12:00:00Z"));
+  await page.reload();
+  await button("Projects").click();
+  await expect(label("Practice")).not.toBeChecked();
+  await button("Edit project · Practice week").click();
+  await label("Daily item 2").fill("Study");
+  await button("Remove daily item 1").click();
+  await button("Add item").click();
+  await label("Daily item 2").fill("Stretch");
+  await button("Save project").click();
+  await expect(label("Study")).toBeVisible();
+  await expect(stats).toHaveText(["1", "3"]);
+  await label("Study").check();
+  await expect(label("Study")).toBeChecked();
+  await label("Stretch").check();
+  await expect(stats).toHaveText(["2", "2"]);
+  await button("Previous project day").click();
+  await expect(label("Warm up")).toBeChecked();
+  await expect(label("Practice")).toBeChecked();
+  await button("Next project day").click();
+  await label("Study").uncheck();
+  await expect(stats).toHaveText(["1", "3"]);
+  await page.clock.setFixedTime(new Date("2026-03-06T12:00:00Z"));
+  await page.reload();
+  await button("Projects").click();
+  await expect(stats).toHaveText(["1", "0"]);
+  await expect(button("Next project day")).toBeDisabled();
+  await page.clock.setFixedTime(new Date("2026-03-02T12:00:00Z"));
+  console.log(
+    "PASS project creation, dated checklists, historical edits, calendar countdown and reload",
+  );
   await button("To-do").click();
   for (const name of ["First task", "Second task"]) {
     await label("Add a to-do").fill(name);

@@ -24,7 +24,7 @@ function activityTotals(
     activities.get(key)!.dates.add(date);
   }
   for (const task of data.tasks)
-    if (task.completed) record(task.title, task.completed);
+    if (task.completed) record(task.dayTitle ?? task.title, task.completed);
   for (const event of data.events) {
     for (const date of event.attendedDates ?? []) record(event.title, date);
   }
@@ -98,7 +98,9 @@ export function RunningTotals({
           <thead>
             <tr>
               <th>Activity</th>
-              <th title="Days in qualifying streaks during this period">Days</th>
+              <th title="Days in qualifying streaks during this period">
+                Days
+              </th>
               <th title="Longest full streak touching this period">Best run</th>
             </tr>
           </thead>

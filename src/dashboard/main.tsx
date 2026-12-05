@@ -6,11 +6,13 @@ import {
   GitBranch,
   Bookmark,
   ListTodo,
+  Flag,
   LockKeyhole,
   KeyRound,
 } from "lucide-react";
 import { PasscodePad, ChangePasscode } from "./PasscodePad";
 import { Calendar } from "./Calendar";
+import { Projects, type Project } from "./Projects";
 import { useDashboardInstallControl } from "./InstallDashboard";
 import { Signals, Todos } from "./Lists";
 import { Decisions } from "./Decisions";
@@ -31,12 +33,20 @@ import {
 } from "./model";
 import { IconButton, Modal } from "./ui";
 import "./style.css";
-const tabs = ["Calendar", "Signals", "Decisions", "Wishlist", "To-do"] as const,
-  icons = [CalendarDays, Radio, GitBranch, Bookmark, ListTodo];
+const tabs = [
+    "Calendar",
+    "Projects",
+    "Signals",
+    "Decisions",
+    "Wishlist",
+    "To-do",
+  ] as const,
+  icons = [CalendarDays, Flag, Radio, GitBranch, Bookmark, ListTodo];
 type Section<T> = { revision: number; body: T };
 type State = {
   sections: {
     calendar: Section<CalendarData>;
+    projects: Section<Project[]>;
     todos: Section<Todo[]>;
     signals: Section<Signal[]>;
     maps: Section<Decision[]>;
@@ -249,6 +259,8 @@ function App() {
         )}
         {tab === "Calendar" ? (
           <Calendar data={s.calendar.body} save={save} />
+        ) : tab === "Projects" ? (
+          <Projects projects={s.projects.body} save={save} busy={busy} />
         ) : tab === "Signals" ? (
           <Signals items={s.signals.body} save={save} />
         ) : tab === "Decisions" ? (

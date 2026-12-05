@@ -4,17 +4,21 @@ export type Task = {
   title: string;
   date: string;
   completed: string | null;
-  daily?: { until?: string };
+  daily?: { until?: string; skipped?: string[] };
+  dayTitle?: string;
   seriesId?: string;
 };
 export function tasksOnDate(tasks: Task[], date: string): Task[] {
-  const scheduled = tasks.filter((task) => task.date === date);
+  const scheduled = tasks.filter(
+    (task) => task.date === date && !task.daily?.skipped?.includes(date),
+  );
   const savedSeries = new Set(scheduled.map((task) => task.seriesId));
   for (const template of tasks) {
     if (
       !template.daily ||
       template.date >= date ||
       (template.daily.until && date > template.daily.until) ||
+      template.daily.skipped?.includes(date) ||
       savedSeries.has(template.id)
     )
       continue;
@@ -65,7 +69,8 @@ export type Decision = {
   kind: "Decision" | "Goal";
   nodes: MapNode[];
 };
-export type SectionName = "calendar" | "todos" | "signals" | "maps";
+export type SectionName =
+  "calendar" | "todos" | "signals" | "maps" | "projects";
 export type Save = (name: SectionName, value: unknown) => Promise<boolean>;
 export const zone = "Europe/Malta";
 export const today = () =>

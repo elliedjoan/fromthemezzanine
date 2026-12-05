@@ -561,6 +561,149 @@ nav button:hover:not([aria-current]) {
 .repeat-task {
   margin-left: auto;
 }
+.task-row > .icon:last-child {
+  flex-shrink: 0;
+}
+.project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 18px;
+  margin-top: 22px;
+  align-items: start;
+}
+.project-card,
+.projects-empty {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: var(--glass-edge);
+  min-width: 0;
+}
+.projects-empty {
+  text-align: center;
+  margin-top: 22px;
+  padding: clamp(32px, 7vw, 72px) 20px;
+}
+.projects-empty svg {
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+.project-card h2,
+.projects-empty h2 {
+  margin: 0;
+  font-size: 1.28rem;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+.project-card header,
+.project-day {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.project-card header {
+  justify-content: space-between;
+}
+.project-card header p,
+.projects-empty p,
+.project-items p {
+  color: var(--muted);
+  font-size: 0.88rem;
+  margin: 5px 0 0;
+}
+.project-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 22px 0;
+  padding-block: 16px;
+  border-block: 1px solid var(--line);
+}
+.project-stats > div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 4px;
+  padding-inline: 16px;
+  border-left: 1px solid var(--line);
+}
+.project-stats > div:first-child {
+  padding-left: 0;
+  border: 0;
+}
+.project-stats dt,
+.project-day small,
+.project-count {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.project-stats dd {
+  margin: 0;
+  font-size: 2rem;
+  line-height: 1;
+  font-weight: 550;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+}
+.project-day small {
+  display: block;
+  margin-top: 2px;
+}
+.project-count {
+  margin-left: auto;
+}
+.project-checks {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+}
+.project-checks label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+.project-checks li + li {
+  border-top: 1px solid var(--line);
+}
+.project-checks input {
+  flex: none;
+  width: 19px;
+  height: 19px;
+  accent-color: #eee;
+}
+.project-checks input:checked + span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.project-items {
+  min-width: 0;
+  display: grid;
+  gap: 8px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.project-items legend {
+  padding: 0;
+  margin-bottom: 6px;
+  color: #ccc;
+  font-size: 0.875rem;
+}
+.project-items > div {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.project-items input {
+  min-width: 0;
+  flex: 1;
+}
+.project-items > button {
+  justify-self: start;
+}
 .repeat-task[aria-pressed="true"] {
   color: white;
   background: #232323;
@@ -1134,6 +1277,7 @@ p[role="alert"] {
   .bar nav > div {
     width: 100%;
     justify-content: space-between;
+    overflow-x: auto;
   }
   nav button {
     flex: 1;

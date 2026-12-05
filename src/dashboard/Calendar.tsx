@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Check,
   Repeat2,
+  Pencil,
 } from "lucide-react";
 import {
   today,
@@ -25,6 +26,7 @@ import {
 } from "./model";
 import { IconButton, Modal, QuickAdd } from "./ui";
 import { RunningTotals } from "./RunningTotals";
+import { EditTask } from "./EditTask";
 const views: View[] = ["Day", "Week", "Month"];
 const hours = Array.from({ length: 24 }, (_, i) => i);
 const hh = (n: number) => String(n).padStart(2, "0") + ":00";
@@ -36,6 +38,7 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
   const [error, setError] = useState(""),
     scroll = useRef<HTMLDivElement>(null);
   const [repeatDaily, setRepeatDaily] = useState(false);
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const lastToday = useRef(today());
   useEffect(() => {
     const updateDay = () => {
@@ -103,13 +106,17 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
   }
   async function addTask(title: string) {
     const match = chosen.find(
-      (task) => task.title.trim().toLowerCase() === title.toLowerCase(),
+      (task) =>
+        (task.dayTitle ?? task.title).trim().toLowerCase() ===
+        title.toLowerCase(),
     );
     // Reuse the selected day's task or its series, keeping existing ticks.
     const repeatId = repeatDaily && match && (match.seriesId ?? match.id);
     const tasks = repeatId
       ? data.tasks.map((task) =>
-          task.id === repeatId ? { ...task, daily: {} } : task,
+          task.id === repeatId
+            ? { ...task, daily: { ...task.daily, until: undefined } }
+            : task,
         )
       : [
           ...data.tasks,
@@ -351,6 +358,7 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                 Repeat daily
               </label>
               {chosen.map((t) => {
+                const title = t.dayTitle ?? t.title;
                 const template = t.seriesId
                   ? data.tasks.find((task) => task.id === t.seriesId)
                   : t;
@@ -365,7 +373,7 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                     <button
                       className={"tick " + (t.completed ? "checked" : "")}
                       aria-label={
-                        (t.completed ? "Uncheck " : "Complete ") + t.title
+                        (t.completed ? "Uncheck " : "Complete ") + title
                       }
                       aria-pressed={!!t.completed}
                       disabled={
@@ -378,7 +386,7 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                       {t.completed && <Check size={14} />}
                     </button>
                     <span className={t.completed ? "done" : ""}>
-                      {t.title}
+                      {title}
                       {t.completed && t.completed !== date && (
                         <small>
                           Completed {fmt(t.completed, { dateStyle: "medium" })}
@@ -389,7 +397,7 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                       <button
                         className="icon repeat-task"
                         type="button"
-                        aria-label={repeatLabel + " · " + t.title}
+                        aria-label={repeatLabel + " · " + title}
                         title={repeatLabel}
                         aria-pressed={!!repeating}
                         onClick={() =>
@@ -399,7 +407,10 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                               task.id === template.id
                                 ? {
                                     ...task,
-                                    daily: repeating ? { until: stopDate } : {},
+                                    daily: {
+                                      ...task.daily,
+                                      until: repeating ? stopDate : undefined,
+                                    },
                                   }
                                 : task,
                             ),
@@ -409,6 +420,12 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                         <Repeat2 size={15} />
                       </button>
                     )}
+                    <IconButton
+                      label={"Edit task · " + title}
+                      onClick={() => setEditingTask(t)}
+                    >
+                      <Pencil size={15} />
+                    </IconButton>
                   </div>
                 );
               })}
@@ -422,7 +439,9 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                     <div className="task-row" key={t.id}>
                       <button
                         className="tick checked"
-                        aria-label={"Undo completion of " + t.title}
+                        aria-label={
+                          "Undo completion of " + (t.dayTitle ?? t.title)
+                        }
                         onClick={() =>
                           write({
                             ...data,
@@ -435,11 +454,19 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                         <Check size={14} />
                       </button>
                       <span>
-                        {t.title}
+                        {t.dayTitle ?? t.title}
                         <small>
                           Scheduled {fmt(t.date, { dateStyle: "medium" })}
                         </small>
                       </span>
+                      <IconButton
+                        label={
+                          "Edit completed task · " + (t.dayTitle ?? t.title)
+                        }
+                        onClick={() => setEditingTask(t)}
+                      >
+                        <Pencil size={15} />
+                      </IconButton>
                     </div>
                   ))}
                 </>
@@ -449,6 +476,14 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
           <RunningTotals key={view} data={data} date={date} view={view} />
         </aside>
       </div>
+      {editingTask && (
+        <EditTask
+          task={editingTask}
+          tasks={data.tasks}
+          close={() => setEditingTask(null)}
+          save={(tasks) => write({ ...data, tasks })}
+        />
+      )}
       {edit && (
         <Modal
           title={

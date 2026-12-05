@@ -6,7 +6,7 @@ create table if not exists dashboard_private.sections (
   body jsonb not null
 );
 insert into dashboard_private.sections(name,body) values
- ('calendar','{"tasks":[],"events":[]}'), ('todos','[]'), ('signals','[]'), ('maps','[]'),
+ ('calendar','{"tasks":[],"events":[]}'), ('todos','[]'), ('signals','[]'), ('maps','[]'), ('projects','[]'),
  ('wishlist','{"items":[],"alerts":[],"email":"","emailEnabled":false,"cronAt":null,"actionAt":null,"emailAt":null}')
 on conflict do nothing;
 create table if not exists dashboard_private.access (

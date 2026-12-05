@@ -10,7 +10,7 @@ import {
 } from "./access.js";
 import { productUrl, inspectProduct, observe } from "./products.js";
 
-const editable = new Set(["calendar", "signals", "maps", "todos"]);
+const editable = new Set(["calendar", "signals", "maps", "todos", "projects"]);
 const eq = (a, b) =>
   Boolean(
     a && b && timingSafeEqual(Buffer.from(digest(a)), Buffer.from(digest(b))),
