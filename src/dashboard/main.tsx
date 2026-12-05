@@ -8,7 +8,7 @@ import {
   ListTodo,
   LockKeyhole,
   KeyRound,
-  LayoutGrid,
+  PanelsTopLeft,
 } from "lucide-react";
 import { Calendar } from "./Calendar";
 import { Signals, Todos } from "./Lists";
@@ -16,6 +16,12 @@ import { Decisions } from "./Decisions";
 import { Wishlist, type WishData } from "./Wishlist";
 import {
   api,
+  today,
+  fmt,
+  day,
+  monday,
+  monthOffset,
+  offset,
   type CalendarData,
   type Todo,
   type Signal,
@@ -40,10 +46,45 @@ type State = {
 function Brand() {
   return (
     <div className="brand">
-      <span className="brand-mark">
-        <LayoutGrid size={18} />
+      <span className="brand-mark" aria-hidden="true">
+        <PanelsTopLeft size={22} />
       </span>
       My Dashboard
+    </div>
+  );
+}
+function LockCalendar() {
+  const date = today();
+  const first = date.slice(0, 8) + "01";
+  const last = offset(monthOffset(first, 1), -1);
+  const start = monday(first);
+  const length = day(last).getUTCDate() + ((day(first).getUTCDay() + 6) % 7);
+  return (
+    <div className="lock-art" aria-hidden="true">
+      <div className="almanac">
+        <div className="almanac-heading">
+          <strong>{fmt(date, { month: "long" })}</strong>
+          <span>{date.slice(0, 4)}</span>
+        </div>
+        <div className="almanac-grid">
+          {Array.from({ length: 7 }, (_, i) => (
+            <small key={i}>
+              {fmt(offset(start, i), { weekday: "narrow" })}
+            </small>
+          ))}
+          {Array.from({ length }, (_, i) => {
+            const d = offset(start, i);
+            return (
+              <span
+                key={d}
+                className={d === date ? "almanac-today" : undefined}
+              >
+                {d >= first && day(d).getUTCDate()}
+              </span>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }
@@ -142,44 +183,47 @@ function App() {
           <Brand />
         </div>
         <main className="lock-box">
-          <div className="lock-symbol">
-            <LockKeyhole />
+          <LockCalendar />
+          <div className="lock-form">
+            <div className="lock-symbol">
+              <LockKeyhole />
+            </div>
+            <h1>Unlock dashboard</h1>
+            <form
+              className="fields"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const password = String(
+                  new FormData(e.currentTarget).get("password"),
+                );
+                setBusy(true);
+                setError("");
+                try {
+                  await api("login", { password });
+                  await refresh();
+                } catch (e) {
+                  failure(e);
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              <label>
+                Password
+                <input
+                  name="password"
+                  type="password"
+                  autoComplete="current-password"
+                  required
+                  autoFocus
+                />
+              </label>
+              {error && <p role="alert">{error}</p>}
+              <button className="primary" disabled={busy || loading}>
+                {busy ? "Unlocking…" : "Unlock"}
+              </button>
+            </form>
           </div>
-          <h1>Unlock dashboard</h1>
-          <form
-            className="fields"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const password = String(
-                new FormData(e.currentTarget).get("password"),
-              );
-              setBusy(true);
-              setError("");
-              try {
-                await api("login", { password });
-                await refresh();
-              } catch (e) {
-                failure(e);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <label>
-              Password
-              <input
-                name="password"
-                type="password"
-                autoComplete="current-password"
-                required
-                autoFocus
-              />
-            </label>
-            {error && <p role="alert">{error}</p>}
-            <button className="primary" disabled={busy || loading}>
-              {busy ? "Unlocking…" : "Unlock"}
-            </button>
-          </form>
         </main>
       </div>
     );
@@ -189,7 +233,27 @@ function App() {
       <header className="shell-header">
         <div className="bar">
           <Brand />
-          <div className="tools">
+          <nav aria-label="Dashboard tabs">
+            <div>
+              {tabs.map((t, i) => {
+                const Icon = icons[i];
+                return (
+                  <button
+                    key={t}
+                    aria-current={tab === t ? "page" : undefined}
+                    onClick={() => {
+                      setTab(t);
+                      setError("");
+                    }}
+                  >
+                    <Icon />
+                    {t}
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+          <div className="account-tools">
             {busy && <small role="status">Saving…</small>}
             <IconButton
               label="Change password"
@@ -198,31 +262,10 @@ function App() {
               <KeyRound />
             </IconButton>
             <button className="quiet" onClick={lock}>
-              <LockKeyhole size={15} />
-              Lock
+              <LockKeyhole size={15} /> Lock
             </button>
           </div>
         </div>
-        <nav aria-label="Dashboard tabs">
-          <div>
-            {tabs.map((t, i) => {
-              const Icon = icons[i];
-              return (
-                <button
-                  key={t}
-                  aria-current={tab === t ? "page" : undefined}
-                  onClick={() => {
-                    setTab(t);
-                    setError("");
-                  }}
-                >
-                  <Icon />
-                  {t}
-                </button>
-              );
-            })}
-          </div>
-        </nav>
       </header>
       <main className="workspace">
         {error && (

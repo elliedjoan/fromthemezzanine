@@ -80,7 +80,7 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
     ) * 7;
   const heading =
     view === "Month"
-      ? fmt(date, { month: "long", year: "numeric" })
+      ? fmt(date, { month: "long" })
       : view === "Day"
         ? fmt(date, { weekday: "long", day: "numeric", month: "long" })
         : fmt(week[0], {
@@ -90,12 +90,17 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
               : {}),
           }) +
           " – " +
-          fmt(week[6], { day: "numeric", month: "long", year: "numeric" });
+          fmt(week[6], { day: "numeric", month: "long" });
   return (
     <>
-      <div className="page-title">
+      <div className="page-title calendar-title">
         <div className="date-nav">
-          <h1>{heading}</h1>
+          <h1>
+            {heading}{" "}
+            <span className="heading-year">
+              {(view === "Week" ? week[6] : date).slice(0, 4)}
+            </span>
+          </h1>
           <div className="arrows">
             <IconButton label="Previous period" onClick={() => navigate(-1)}>
               <ChevronLeft />
@@ -174,7 +179,7 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                     aria-pressed={d === date}
                     onClick={() => setDate(d)}
                   >
-                    {fmt(d, { weekday: "narrow" })}
+                    {fmt(d, { weekday: "short" })}
                     <b>{day(d).getUTCDate()}</b>
                   </button>
                 ))}

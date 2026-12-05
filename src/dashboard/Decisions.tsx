@@ -199,7 +199,7 @@ export function Decisions({ maps, save }: { maps: Decision[]; save: Save }) {
                   refY="3"
                   orient="auto-start-reverse"
                 >
-                  <path d="M0,0 L6,3 L0,6" fill="none" stroke="#a3a39b" />
+                  <path d="M0,0 L6,3 L0,6" fill="none" stroke="#a3a3a3" />
                 </marker>
               </defs>
               {nodes
@@ -215,7 +215,7 @@ export function Decisions({ maps, save }: { maps: Decision[]; save: Save }) {
                       key={n.id}
                       d={`M${start} ${p.y + 38} C${mid} ${p.y + 38},${mid} ${n.y + 38},${end} ${n.y + 38}`}
                       fill="none"
-                      stroke="#686866"
+                      stroke="#686868"
                       markerStart={
                         map.kind === "Goal" ? "url(#arrow)" : undefined
                       }
