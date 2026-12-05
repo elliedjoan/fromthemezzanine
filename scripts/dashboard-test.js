@@ -76,6 +76,7 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   const button = (name) => page.getByRole("button", { name, exact: true });
   const label = (name) => page.getByLabel(name, { exact: true });
+  await page.clock.setFixedTime(new Date("2026-03-02T12:00:00Z"));
   await page.goto(origin + "/dashboard");
   await expect(
     page.getByRole("heading", { name: "Unlock dashboard" }),
@@ -84,6 +85,22 @@ try {
   await label("Password").fill(password);
   await button("Unlock").click();
   await expect(button("Week")).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await page.addStyleTag({
+    content: ".time-scroll { scrollbar-gutter: stable; }",
+  });
+  const alignment = await page.evaluate(() => {
+    const heads = [...document.querySelectorAll(".grid-head button")];
+    const cols = [...document.querySelectorAll(".time-grid .day-col")];
+    return heads.map((head, i) => {
+      const h = head.getBoundingClientRect(),
+        c = cols[i].getBoundingClientRect();
+      return Math.max(Math.abs(h.left - c.left), Math.abs(h.right - c.right));
+    });
+  });
+  assert.equal(alignment.length, 7);
+  assert.ok(alignment.every((delta) => delta < 1));
+  await expect(page.locator(".brand svg, .aside-heading")).toHaveCount(0);
   await button("Day").click();
   await button("Previous period").click();
   const scheduled = await page
@@ -125,6 +142,55 @@ try {
   await expect(page.locator(".cal-event")).toHaveCount(0);
   console.log(
     "PASS calendar views, selected date, recurring event edits, completion history and undo",
+  );
+  // A 36-day run ending on Sunday crosses two month boundaries.
+  const tasks = Array.from({ length: 36 }, (_, i) => ({
+    id: "water-" + i,
+    title: "3L water",
+    date: "2026-01-01",
+    completed: new Date(Date.UTC(2026, 2, 1 - i)).toISOString().slice(0, 10),
+  }));
+  tasks.push(
+    { ...tasks[0], id: "duplicate" },
+    { ...tasks[0], id: "single", title: "One-off" },
+    { ...tasks[0], id: "earlier-1", completed: "2026-01-03" },
+    { ...tasks[0], id: "earlier-2", completed: "2026-01-04" },
+  );
+  const waterEvent = {
+    id: "class",
+    title: "  3L WATER ",
+    date: "2026-02-23",
+    time: "09:00",
+    end: "10:00",
+    weekly: true,
+  };
+  await local.db.query(
+    "update dashboard_private.sections set body=$1,revision=revision+1 where name='calendar'",
+    [JSON.stringify({ tasks, events: [waterEvent] })],
+  );
+  await page.reload();
+  const totals = page.getByRole("region", { name: "Running totals" });
+  await expect(totals.locator("tbody tr")).toHaveCount(0);
+  await page.locator(".cal-event").click();
+  await page.getByRole("checkbox", { name: /^Attended/ }).check();
+  await button("Save event").click();
+  const values = totals.getByRole("row", { name: /3L water/i }).locator("td");
+  await expect(values).toHaveText(["1", "37d"]);
+  await button("Month").click();
+  await expect(values).toHaveText(["2", "37d"]);
+  await button("Previous period").click();
+  await expect(values).toHaveText(["28", "37d"]);
+  await button("All time").click();
+  await expect(values).toHaveText(["39", "37d"]);
+  await expect(totals.getByText("One-off")).toHaveCount(0);
+  await page.reload();
+  await expect(values).toHaveText(["1", "37d"]);
+  await page.locator(".cal-event").click();
+  await page.getByRole("checkbox", { name: /^Attended/ }).uncheck();
+  await button("Save event").click();
+  await expect(totals.locator("tbody tr")).toHaveCount(0);
+  console.log(
+    "PASS scrollbar alignment, attendance, deduplication and streak totals across weeks and months",
   );
   await button("To-do").click();
   for (const name of ["First task", "Second task"]) {

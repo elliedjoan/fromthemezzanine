@@ -5,7 +5,6 @@ import {
   ChevronRight,
   CalendarDays,
   Check,
-  ListChecks,
   Repeat2,
 } from "lucide-react";
 import {
@@ -23,6 +22,7 @@ import {
   type View,
 } from "./model";
 import { IconButton, Modal, QuickAdd } from "./ui";
+import { RunningTotals } from "./RunningTotals";
 const views: View[] = ["Day", "Week", "Month"];
 const hours = Array.from({ length: 24 }, (_, i) => i);
 const hh = (n: number) => String(n).padStart(2, "0") + ":00";
@@ -66,6 +66,10 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
     });
   }
   const write = (next: CalendarData) => save("calendar", next);
+  const columns = {
+    gridTemplateColumns: "54px repeat(" + days.length + ", minmax(0,1fr))",
+  };
+  const occurrenceDate = edit && occurs(edit, date) ? date : edit?.date;
   const chosen = data.tasks.filter((t) => t.date === date);
   const finished = data.tasks.filter(
     (t) => t.completed === date && t.date !== date,
@@ -129,47 +133,47 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
           </button>
         </div>
       </div>
-      {view === "Month" ? (
-        <div className="month">
-          <div className="month-days">
-            {week.map((d) => (
-              <span key={d}>{fmt(d, { weekday: "short" })}</span>
-            ))}
+      <div className="calendar-layout">
+        {view === "Month" ? (
+          <div className="month">
+            <div className="month-days">
+              {week.map((d) => (
+                <span key={d}>{fmt(d, { weekday: "short" })}</span>
+              ))}
+            </div>
+            <div className="month-grid">
+              {Array.from({ length: count }, (_, i) => {
+                const d = offset(start, i);
+                return (
+                  <button
+                    key={d}
+                    aria-label={fmt(d, { dateStyle: "full" })}
+                    className={
+                      (d.slice(0, 7) !== date.slice(0, 7) ? "outside " : "") +
+                      (d === date ? "selected" : "")
+                    }
+                    onClick={() => {
+                      setDate(d);
+                      setView("Day");
+                    }}
+                  >
+                    <span className={d === today() ? "today-number" : ""}>
+                      {day(d).getUTCDate()}
+                    </span>
+                    {data.events
+                      .filter((e) => occurs(e, d))
+                      .slice(0, 2)
+                      .map((e) => (
+                        <small key={e.id}>
+                          {e.time} {e.title}
+                        </small>
+                      ))}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="month-grid">
-            {Array.from({ length: count }, (_, i) => {
-              const d = offset(start, i);
-              return (
-                <button
-                  key={d}
-                  aria-label={fmt(d, { dateStyle: "full" })}
-                  className={
-                    (d.slice(0, 7) !== date.slice(0, 7) ? "outside " : "") +
-                    (d === date ? "selected" : "")
-                  }
-                  onClick={() => {
-                    setDate(d);
-                    setView("Day");
-                  }}
-                >
-                  <span className={d === today() ? "today-number" : ""}>
-                    {day(d).getUTCDate()}
-                  </span>
-                  {data.events
-                    .filter((e) => occurs(e, d))
-                    .slice(0, 2)
-                    .map((e) => (
-                      <small key={e.id}>
-                        {e.time} {e.title}
-                      </small>
-                    ))}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <div className="calendar-layout">
+        ) : (
           <section className="schedule" aria-label="Calendar schedule">
             {small && view === "Week" && (
               <div className="week-strip">
@@ -185,37 +189,26 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                 ))}
               </div>
             )}
-            <div
-              className="grid-head"
-              style={{
-                gridTemplateColumns: "54px repeat(" + days.length + ", 1fr)",
-              }}
-            >
-              <span className="tz" title="Europe/Malta">
-                MT
-              </span>
-              {days.map((d) => (
-                <button
-                  key={d}
-                  className={d === date ? "chosen" : ""}
-                  aria-label={"Select " + d}
-                  onClick={() => setDate(d)}
-                >
-                  <small>{fmt(d, { weekday: "short" })}</small>
-                  <b className={d === today() ? "today-number" : ""}>
-                    {day(d).getUTCDate()}
-                  </b>
-                </button>
-              ))}
-            </div>
             <div className="time-scroll" ref={scroll}>
-              <div
-                className="time-grid"
-                style={{
-                  gridTemplateColumns:
-                    "54px repeat(" + days.length + ",minmax(0,1fr))",
-                }}
-              >
+              <div className="grid-head" style={columns}>
+                <span className="tz" title="Europe/Malta">
+                  MT
+                </span>
+                {days.map((d) => (
+                  <button
+                    key={d}
+                    className={d === date ? "chosen" : ""}
+                    aria-label={"Select " + d}
+                    onClick={() => setDate(d)}
+                  >
+                    <small>{fmt(d, { weekday: "short" })}</small>
+                    <b className={d === today() ? "today-number" : ""}>
+                      {day(d).getUTCDate()}
+                    </b>
+                  </button>
+                ))}
+              </div>
+              <div className="time-grid" style={columns}>
                 <div className="hour-labels">
                   {hours.map((h) => (
                     <span key={h}>{hh(h)}</span>
@@ -270,6 +263,9 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                           >
                             <span>
                               {e.time} {e.weekly && <Repeat2 size={12} />}
+                              {e.attendedDates?.includes(d) && (
+                                <Check size={12} aria-label="Attended" />
+                              )}
                             </span>
                             {e.title}
                           </button>
@@ -284,92 +280,93 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
               Europe/Malta
             </div>
           </section>
-          <aside className="checklist">
-            <div className="aside-heading">
-              <ListChecks />
-              <h2>Daily checklist</h2>
-            </div>
-            <p className="subdate">
-              {fmt(date, { weekday: "long", day: "numeric", month: "long" })}
-            </p>
-            <QuickAdd
-              label="Add a task"
-              add={(title) =>
-                write({
-                  ...data,
-                  tasks: [
-                    ...data.tasks,
-                    { id: uid(), title, date, completed: null },
-                  ],
-                })
-              }
-            />
-            {chosen.map((t) => (
-              <div className="task-row" key={t.id}>
-                <button
-                  className={"tick " + (t.completed ? "checked" : "")}
-                  aria-label={
-                    (t.completed ? "Uncheck " : "Complete ") + t.title
-                  }
-                  aria-pressed={!!t.completed}
-                  onClick={() =>
-                    write({
-                      ...data,
-                      tasks: data.tasks.map((x) =>
-                        x.id === t.id
-                          ? { ...x, completed: x.completed ? null : today() }
-                          : x,
-                      ),
-                    })
-                  }
-                >
-                  {t.completed && <Check size={14} />}
-                </button>
-                <span className={t.completed ? "done" : ""}>
-                  {t.title}
-                  {t.completed && t.completed !== date && (
-                    <small>
-                      Completed {fmt(t.completed, { dateStyle: "medium" })}
-                    </small>
-                  )}
-                </span>
-              </div>
-            ))}
-            {!chosen.length && (
-              <p className="empty small">No tasks scheduled.</p>
-            )}
-            {!!finished.length && (
-              <>
-                <h3>Completed this day</h3>
-                {finished.map((t) => (
-                  <div className="task-row" key={t.id}>
-                    <button
-                      className="tick checked"
-                      aria-label={"Undo completion of " + t.title}
-                      onClick={() =>
-                        write({
-                          ...data,
-                          tasks: data.tasks.map((x) =>
-                            x.id === t.id ? { ...x, completed: null } : x,
-                          ),
-                        })
-                      }
-                    >
-                      <Check size={14} />
-                    </button>
-                    <span>
-                      {t.title}
+        )}
+        <aside className="calendar-side">
+          {view !== "Month" && (
+            <section className="checklist" aria-label="Daily checklist">
+              <p className="subdate">
+                {fmt(date, { weekday: "long", day: "numeric", month: "long" })}
+              </p>
+              <QuickAdd
+                label="Add a task"
+                add={(title) =>
+                  write({
+                    ...data,
+                    tasks: [
+                      ...data.tasks,
+                      { id: uid(), title, date, completed: null },
+                    ],
+                  })
+                }
+              />
+              {chosen.map((t) => (
+                <div className="task-row" key={t.id}>
+                  <button
+                    className={"tick " + (t.completed ? "checked" : "")}
+                    aria-label={
+                      (t.completed ? "Uncheck " : "Complete ") + t.title
+                    }
+                    aria-pressed={!!t.completed}
+                    onClick={() =>
+                      write({
+                        ...data,
+                        tasks: data.tasks.map((x) =>
+                          x.id === t.id
+                            ? { ...x, completed: x.completed ? null : today() }
+                            : x,
+                        ),
+                      })
+                    }
+                  >
+                    {t.completed && <Check size={14} />}
+                  </button>
+                  <span className={t.completed ? "done" : ""}>
+                    {t.title}
+                    {t.completed && t.completed !== date && (
                       <small>
-                        Scheduled {fmt(t.date, { dateStyle: "medium" })}
+                        Completed {fmt(t.completed, { dateStyle: "medium" })}
                       </small>
-                    </span>
-                  </div>
-                ))}
-              </>
-            )}
-          </aside>
-        </div>
-      )}
+                    )}
+                  </span>
+                </div>
+              ))}
+              {!chosen.length && (
+                <p className="empty small">No tasks scheduled.</p>
+              )}
+              {!!finished.length && (
+                <>
+                  <h3>Completed this day</h3>
+                  {finished.map((t) => (
+                    <div className="task-row" key={t.id}>
+                      <button
+                        className="tick checked"
+                        aria-label={"Undo completion of " + t.title}
+                        onClick={() =>
+                          write({
+                            ...data,
+                            tasks: data.tasks.map((x) =>
+                              x.id === t.id ? { ...x, completed: null } : x,
+                            ),
+                          })
+                        }
+                      >
+                        <Check size={14} />
+                      </button>
+                      <span>
+                        {t.title}
+                        <small>
+                          Scheduled {fmt(t.date, { dateStyle: "medium" })}
+                        </small>
+                      </span>
+                    </div>
+                  ))}
+                </>
+              )}
+            </section>
+          )}
+          <RunningTotals key={view} data={data} date={date} view={view} />
+        </aside>
+      </div>
       {edit && (
         <Modal
           title={
@@ -397,7 +394,7 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
                   ],
                 })
               ) {
-                setDate(edit.date);
+                setDate(occurrenceDate || edit.date);
                 setEdit(null);
               }
             }}
@@ -442,6 +439,32 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
               />
               Repeat weekly
             </label>
+            {occurrenceDate && occurrenceDate <= today() && (
+              <label className="inline">
+                <input
+                  type="checkbox"
+                  checked={
+                    edit.attendedDates?.includes(occurrenceDate) ?? false
+                  }
+                  onChange={(e) =>
+                    setEdit({
+                      ...edit,
+                      attendedDates: e.target.checked
+                        ? [...(edit.attendedDates ?? []), occurrenceDate]
+                        : edit.attendedDates?.filter(
+                            (d) => d !== occurrenceDate,
+                          ),
+                    })
+                  }
+                />
+                Attended ·{" "}
+                {fmt(occurrenceDate, {
+                  day: "numeric",
+                  month: "short",
+                  year: "numeric",
+                })}
+              </label>
+            )}
             {error && <p role="alert">{error}</p>}
             <footer>
               {data.events.some((e) => e.id === edit.id) && (

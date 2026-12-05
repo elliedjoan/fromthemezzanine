@@ -8,7 +8,6 @@ import {
   ListTodo,
   LockKeyhole,
   KeyRound,
-  PanelsTopLeft,
 } from "lucide-react";
 import { Calendar } from "./Calendar";
 import { Signals, Todos } from "./Lists";
@@ -44,14 +43,7 @@ type State = {
   emailConfigured: boolean;
 };
 function Brand() {
-  return (
-    <div className="brand">
-      <span className="brand-mark" aria-hidden="true">
-        <PanelsTopLeft size={22} />
-      </span>
-      My Dashboard
-    </div>
-  );
+  return <div className="brand">My Dashboard</div>;
 }
 function LockCalendar() {
   const date = today();

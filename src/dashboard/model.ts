@@ -12,6 +12,7 @@ export type EventItem = {
   time: string;
   end: string;
   weekly: boolean;
+  attendedDates?: string[];
 };
 export type CalendarData = { tasks: Task[]; events: EventItem[] };
 export type Todo = {
