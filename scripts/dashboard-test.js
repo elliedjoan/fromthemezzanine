@@ -261,7 +261,7 @@ try {
   await button("Repeat daily · Read a chapter").click();
   await button("Next period").click();
   await button("Edit task · Read a chapter").click();
-  await label("Apply to").selectOption("series");
+  await page.getByRole("dialog").getByRole("combobox").selectOption("series");
   await label("Task name").fill("Reading");
   await button("Save task").click();
   await button("Edit task · Reading").click();
@@ -276,7 +276,7 @@ try {
   await expect(button("Edit task · Reading")).toBeVisible();
   await button("Today").click();
   await button("Edit task · Reading").click();
-  await label("Apply to").selectOption("series");
+  await page.getByRole("dialog").getByRole("combobox").selectOption("series");
   await button("Delete series").click();
   await button("Confirm deletion").click();
   await expect(button("Edit task · Reading")).toHaveCount(0);
