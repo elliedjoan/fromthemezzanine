@@ -1,3 +1,9 @@
 artifacts/
 design-qa.md
 fromthemezzanine-code.zip
+.git
+.env*
+.dashboard-local
+test-results
+node_modules
+dist
