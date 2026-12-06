@@ -330,6 +330,47 @@ try {
   console.log(
     "PASS project creation, dated checklists, historical edits, calendar countdown and reload",
   );
+  await button("Calendar").click();
+  await button("Day").click();
+  const log = page.getByRole("region", { name: "Daily log", exact: true });
+  const logField = (name) =>
+    log.getByRole("button", { name: new RegExp("^" + name + " ") });
+  await logField("Activity").click();
+  await label("Activity").fill('=Walk, "canal"');
+  await label("Activity minutes").fill("25");
+  await page.getByRole("combobox").selectOption("Light");
+  await label("Weight (kg)").fill("70.25");
+  await button("Save daily log").click();
+  await expect(logField("Weight")).toContainText("70.25 kg");
+  await button("Previous period").click();
+  await expect(logField("Activity")).toHaveText("ActivityAdd");
+  await logField("Weight").click();
+  await label("Weight (kg)").fill("70.75");
+  await button("Save daily log").click();
+  await expect(logField("Weight")).toContainText("70.75 kg");
+  await page.reload();
+  await button("Daily log history and export").click();
+  await expect(page.locator(".log-stats dd")).toHaveText(["1", "1", "-0.5 kg"]);
+  const download = page.waitForEvent("download");
+  await button("Export CSV").click();
+  const csv = await readFile(await (await download).path(), "utf8");
+  assert.ok(csv.includes('2026-03-02,"\'=Walk, ""canal""",25,Light,70.25'));
+  await label("From").fill("2026-03-02");
+  await expect(page.getByRole("row")).toHaveCount(2);
+  await label("To").fill("2026-03-01");
+  await expect(button("Export CSV")).toBeDisabled();
+  await button("All dates").click();
+  await expect(page.getByRole("row")).toHaveCount(3);
+  await button("Close").click();
+  await logField("Period").click();
+  await expect(page.getByRole("combobox")).toHaveValue("Light");
+  await page.getByRole("combobox").selectOption("");
+  await button("Save daily log").click();
+  await expect(logField("Period")).toContainText("Add");
+  await expect(logField("Activity")).toContainText("25 min");
+  console.log(
+    "PASS independent daily entries, reload, history, clearing a field, and date-filtered CSV",
+  );
   await button("To-do").click();
   for (const name of ["First task", "Second task"]) {
     await label("Add a to-do").fill(name);
@@ -429,6 +470,15 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await button("Calendar").click();
   await expect(page.locator(".week-strip")).toBeVisible();
+  await button("Daily log history and export").click();
+  await expect(button("Export CSV")).toBeVisible();
+  assert.equal(
+    await page
+      .locator(".log-history")
+      .evaluate((dialog) => dialog.getBoundingClientRect().right <= innerWidth),
+    true,
+  );
+  await button("Close").click();
   assert.equal(
     await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,

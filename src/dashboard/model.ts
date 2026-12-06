@@ -41,7 +41,25 @@ export type EventItem = {
   weekly: boolean;
   attendedDates?: string[];
 };
-export type CalendarData = { tasks: Task[]; events: EventItem[] };
+export const flowLevels = [
+  "No bleeding",
+  "Spotting",
+  "Light",
+  "Medium",
+  "Heavy",
+] as const;
+export type DailyEntry = {
+  activity?: string;
+  minutes?: number;
+  period?: (typeof flowLevels)[number];
+  weight?: number;
+};
+export type DailyEntries = Record<string, DailyEntry>;
+export type CalendarData = {
+  tasks: Task[];
+  events: EventItem[];
+  dailyEntries?: DailyEntries;
+};
 export type Todo = {
   id: string;
   title: string;

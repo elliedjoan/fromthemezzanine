@@ -1,0 +1,118 @@
+.daily-log {
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--glass);
+  box-shadow: var(--glass-edge);
+}
+.daily-log header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.daily-log h2 {
+  font-size: 1rem;
+  font-weight: 500;
+}
+.daily-log header p,
+.log-help {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.81rem;
+}
+.daily-log-values button {
+  display: grid;
+  grid-template-columns: 19px minmax(max-content, 1fr) minmax(0, 1.4fr);
+  align-items: center;
+  width: 100%;
+  min-height: 42px;
+  gap: 9px;
+  padding: 7px 4px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  text-align: left;
+}
+.daily-log-values button + button {
+  border-top: 1px solid var(--line);
+}
+.daily-log-values button:hover {
+  background: #222;
+}
+.daily-log-values svg,
+.daily-log-values small {
+  color: var(--muted);
+}
+.daily-log-values small {
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.log-history {
+  width: min(660px, calc(100% - 32px));
+}
+.log-range input {
+  min-width: 0;
+}
+.log-history-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.log-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 18px 0;
+}
+.log-stats div {
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.log-stats dt,
+.log-stats small {
+  color: var(--muted);
+  font-size: 0.76rem;
+}
+.log-stats dd {
+  margin: 6px 0 2px;
+  font-size: clamp(0.94rem, 3.75vw, 1.4rem);
+  font-variant-numeric: tabular-nums;
+}
+.log-table {
+  overflow: auto;
+  max-height: 48vh;
+}
+.log-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+}
+.log-table thead {
+  position: sticky;
+  top: 0;
+  color: var(--muted);
+  background: #161616;
+}
+.log-table th,
+.log-table td {
+  padding: 9px 7px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  font-weight: 400;
+}
+.log-table time,
+.log-table td:last-child {
+  white-space: nowrap;
+}
+.log-table td:nth-child(2) {
+  overflow-wrap: anywhere;
+}
+.log-history > .empty {
+  margin-top: 12px;
+}

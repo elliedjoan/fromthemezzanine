@@ -20,18 +20,28 @@ import {
   type Task,
   uid,
   type CalendarData,
+  type DailyEntry,
   type EventItem,
   type Save,
   type View,
 } from "./model";
 import { IconButton, Modal, QuickAdd } from "./ui";
 import { RunningTotals } from "./RunningTotals";
+import { DailyLog } from "./DailyLog";
 import { EditTask } from "./EditTask";
 const views: View[] = ["Day", "Week", "Month"];
 const hours = Array.from({ length: 24 }, (_, i) => i);
 const hh = (n: number) => String(n).padStart(2, "0") + ":00";
 const mins = (v: string) => Number(v.slice(0, 2)) * 60 + Number(v.slice(3));
-export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
+export function Calendar({
+  data,
+  save,
+  busy,
+}: {
+  data: CalendarData;
+  save: Save;
+  busy: boolean;
+}) {
   const [date, setDate] = useState(today),
     [view, setView] = useState<View>("Week"),
     [edit, setEdit] = useState<EventItem | null>(null);
@@ -89,6 +99,12 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
     });
   }
   const write = (next: CalendarData) => save("calendar", next);
+  function writeEntry(date: string, entry: DailyEntry) {
+    const dailyEntries = { ...data.dailyEntries };
+    if (Object.keys(entry).length) dailyEntries[date] = entry;
+    else delete dailyEntries[date];
+    return write({ ...data, dailyEntries });
+  }
   const columns = {
     gridTemplateColumns: "54px repeat(" + days.length + ", minmax(0,1fr))",
   };
@@ -473,6 +489,12 @@ export function Calendar({ data, save }: { data: CalendarData; save: Save }) {
               )}
             </section>
           )}
+          <DailyLog
+            date={date}
+            entries={data.dailyEntries}
+            save={writeEntry}
+            busy={busy}
+          />
           <RunningTotals key={view} data={data} date={date} view={view} />
         </aside>
       </div>

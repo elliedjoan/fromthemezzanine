@@ -258,7 +258,7 @@ function App() {
           </div>
         )}
         {tab === "Calendar" ? (
-          <Calendar data={s.calendar.body} save={save} />
+          <Calendar data={s.calendar.body} save={save} busy={busy} />
         ) : tab === "Projects" ? (
           <Projects projects={s.projects.body} save={save} busy={busy} />
         ) : tab === "Signals" ? (
