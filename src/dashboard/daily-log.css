@@ -116,3 +116,26 @@
 .log-history > .empty {
   margin-top: 12px;
 }
+.month-log {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px 5px;
+  max-width: 100%;
+  color: #d7d7d7;
+}
+.month-log span {
+  display: flex;
+}
+.month-log svg {
+  width: 14px;
+  height: 14px;
+}
+@media (max-width: 480px) {
+  .month-log {
+    gap: 2px;
+  }
+  .month-log svg {
+    width: 11px;
+    height: 11px;
+  }
+}

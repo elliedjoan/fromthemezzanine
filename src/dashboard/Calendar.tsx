@@ -27,7 +27,7 @@ import {
 } from "./model";
 import { IconButton, Modal, QuickAdd } from "./ui";
 import { RunningTotals } from "./RunningTotals";
-import { DailyLog } from "./DailyLog";
+import { DailyLog, dailyLogFields } from "./DailyLog";
 import { EditTask } from "./EditTask";
 const views: View[] = ["Day", "Week", "Month"];
 const hours = Array.from({ length: 24 }, (_, i) => i);
@@ -221,10 +221,21 @@ export function Calendar({
             <div className="month-grid">
               {Array.from({ length: count }, (_, i) => {
                 const d = offset(start, i);
+                const entry = data.dailyEntries?.[d];
+                const logged = entry
+                  ? dailyLogFields(entry).filter(({ value }) => value)
+                  : [];
                 return (
                   <button
                     key={d}
                     aria-label={fmt(d, { dateStyle: "full" })}
+                    aria-description={
+                      logged.length
+                        ? logged
+                            .map(({ label, value }) => label + ": " + value)
+                            .join(". ")
+                        : undefined
+                    }
                     className={
                       (d.slice(0, 7) !== date.slice(0, 7) ? "outside " : "") +
                       (d === date ? "selected" : "")
@@ -237,6 +248,15 @@ export function Calendar({
                     <span className={d === today() ? "today-number" : ""}>
                       {day(d).getUTCDate()}
                     </span>
+                    {!!logged.length && (
+                      <div className="month-log" aria-hidden="true">
+                        {logged.map(({ field, label, Icon, value }) => (
+                          <span key={field} title={label + ": " + value}>
+                            <Icon />
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     {data.events
                       .filter((e) => occurs(e, d))
                       .slice(0, 2)

@@ -362,12 +362,38 @@ try {
   await button("All dates").click();
   await expect(page.getByRole("row")).toHaveCount(3);
   await button("Close").click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await button("Month").click();
+  const loggedDate = button("Monday, 2 March 2026");
+  await expect(loggedDate.locator(".month-log svg")).toHaveCount(3);
+  await expect(loggedDate).toHaveAccessibleDescription(
+    /Activity:.*Period: Light.*Weight: 70.25 kg/,
+  );
+  await expect(
+    button("Sunday, 1 March 2026").locator(".month-log svg"),
+  ).toHaveCount(1);
+  await expect(
+    button("Tuesday, 3 March 2026").locator(".month-log svg"),
+  ).toHaveCount(0);
+  assert.ok(
+    await loggedDate.evaluate((cell) =>
+      [...cell.querySelectorAll(".month-log svg")].every(
+        (icon) =>
+          icon.getBoundingClientRect().right <=
+          cell.getBoundingClientRect().right,
+      ),
+    ),
+  );
+  await loggedDate.click();
+  await page.setViewportSize({ width: 1024, height: 768 });
   await logField("Period").click();
   await expect(page.getByRole("combobox")).toHaveValue("Light");
   await page.getByRole("combobox").selectOption("");
   await button("Save daily log").click();
   await expect(logField("Period")).toContainText("Add");
   await expect(logField("Activity")).toContainText("25 min");
+  await button("Month").click();
+  await expect(loggedDate.locator(".month-log svg")).toHaveCount(2);
   console.log(
     "PASS independent daily entries, reload, history, clearing a field, and date-filtered CSV",
   );

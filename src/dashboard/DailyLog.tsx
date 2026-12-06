@@ -56,6 +56,24 @@ function BathroomScale() {
   );
 }
 
+export function dailyLogFields(entry: DailyEntry) {
+  return [
+    {
+      field: "activity",
+      label: "Activity",
+      Icon: Flame,
+      value: activitySummary(entry),
+    },
+    { field: "period", label: "Period", Icon: Uterus, value: entry.period },
+    {
+      field: "weight",
+      label: "Weight",
+      Icon: BathroomScale,
+      value: entry.weight === undefined ? "" : quantity(entry.weight) + " kg",
+    },
+  ] as const;
+}
+
 function LogEditor({
   date,
   field,
@@ -306,7 +324,9 @@ function LogHistory({
                 {rows.map(([date, entry]) => (
                   <tr key={date}>
                     <th scope="row">
-                    <time dateTime={date}>{fmt(date, { dateStyle: "medium" })}</time>
+                      <time dateTime={date}>
+                        {fmt(date, { dateStyle: "medium" })}
+                      </time>
                     </th>
                     <td>{activitySummary(entry) || "—"}</td>
                     <td>{entry.period ?? "—"}</td>
@@ -348,21 +368,7 @@ export function DailyLog({
   );
   const [history, setHistory] = useState(false);
   const entry = entries[date] ?? {};
-  const rows = [
-    {
-      field: "activity",
-      label: "Activity",
-      icon: <Flame aria-hidden="true" />,
-      value: activitySummary(entry),
-    },
-    { field: "period", label: "Period", icon: <Uterus />, value: entry.period },
-    {
-      field: "weight",
-      label: "Weight",
-      icon: <BathroomScale />,
-      value: entry.weight === undefined ? "" : quantity(entry.weight) + " kg",
-    },
-  ] as const;
+  const rows = dailyLogFields(entry);
   return (
     <section className="daily-log" aria-label="Daily log">
       <header>
@@ -388,7 +394,7 @@ export function DailyLog({
             type="button"
             onClick={() => setEditor({ date, field: row.field })}
           >
-            {row.icon}
+            <row.Icon aria-hidden="true" />
             <span>{row.label}</span>
             <small>{row.value || "Add"}</small>
           </button>
